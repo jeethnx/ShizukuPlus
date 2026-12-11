@@ -150,12 +150,30 @@ class AdbKey(private val adbKeyStore: AdbKeyStore, name: String) {
 
         var ciphertext = adbKeyStore.get()
         if (ciphertext != null) {
-            try {
-                val plaintext = decrypt(ciphertext, aad)
-
-                val keyFactory = KeyFactory.getInstance("RSA")
-                privateKey = keyFactory.generatePrivate(PKCS8EncodedKeySpec(plaintext)) as RSAPrivateKey
-            } catch (e: Exception) {
+            var lastError: Exception? = null
+            for (attempt in 0..1) {
+                try {
+                    val plaintext = decrypt(ciphertext, aad)
+                    if (plaintext != null) {
+                        val keyFactory = KeyFactory.getInstance("RSA")
+                        privateKey = keyFactory.generatePrivate(PKCS8EncodedKeySpec(plaintext)) as RSAPrivateKey
+                        break
+                    }
+                } catch (e: Exception) {
+                    lastError = e
+                    Log.w(TAG, "Failed to decrypt saved ADB key (attempt ${attempt + 1})", e)
+                    if (attempt == 0) {
+                        try {
+                            Thread.sleep(150)
+                        } catch (_: InterruptedException) {
+                        }
+                    }
+                }
+            }
+            if (privateKey == null) {
+                // Never silently overwrite an existing paired key on transient keystore errors;
+                // overwriting would invalidate pairing on the device and force re-pairing.
+                throw AdbKeyException(lastError ?: IllegalStateException("Failed to decrypt saved ADB key"))
             }
         }
         if (privateKey == null) {
@@ -268,13 +286,19 @@ class PreferenceAdbKeyStore(private val preference: SharedPreferences) : AdbKeyS
 
     private val preferenceKey = "adbkey"
 
+    fun hasSavedKey(): Boolean {
+        val raw = preference.getString(preferenceKey, null)
+        return !raw.isNullOrEmpty()
+    }
+
     override fun put(bytes: ByteArray) {
         preference.edit { putString(preferenceKey, String(Base64.encode(bytes, Base64.NO_WRAP))) }
     }
 
     override fun get(): ByteArray? {
         if (!preference.contains(preferenceKey)) return null
-        return Base64.decode(preference.getString(preferenceKey, null), Base64.NO_WRAP)
+        val encoded = preference.getString(preferenceKey, null) ?: return null
+        return Base64.decode(encoded, Base64.NO_WRAP)
     }
 }
 

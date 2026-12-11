@@ -28,6 +28,31 @@
     <uses-permission
         android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
+    <uses-permission
+        android:name="android.permission.DUMP"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission
+        android:name="android.permission.READ_LOGS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission
+        android:name="android.permission.CHANGE_CONFIGURATION"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission
+        android:name="android.permission.GET_APP_OPS_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission
+        android:name="android.permission.BATTERY_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission
+        android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
 
     <uses-feature
         android:name="android.software.leanback"
@@ -113,6 +138,133 @@
             android:name=".shell.ShellTutorialActivity"
             android:label="@string/home_terminal_title" />
         <activity
+            android:name=".rish.RishTerminalActivity"
+            android:label="@string/terminal_title"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".debloater.DebloaterActivity"
+            android:label="@string/debloater_title" />
+        <activity
+            android:name=".firewall.FirewallActivity"
+            android:label="@string/firewall_title" />
+        <activity
+            android:name=".protection.DeviceProtectionActivity"
+            android:label="@string/protection_title" />
+        <activity
+            android:name=".protection.TrackerBlockerActivity"
+            android:label="@string/tb_title" />
+        <activity
+            android:name=".protection.MalwareShieldActivity"
+            android:label="@string/ms_title" />
+        <activity
+            android:name=".protection.NetworkSecurityActivity"
+            android:label="@string/ns_title" />
+        <activity
+            android:name=".tools.PowerToolsActivity"
+            android:label="@string/power_tools_title" />
+        <activity
+            android:name=".freezer.AppFreezerActivity"
+            android:label="@string/home_freezer_title" />
+        <activity
+            android:name=".appops.AppOpsManagerActivity"
+            android:label="@string/home_appops_title" />
+        <activity
+            android:name=".apk.ApkToolkitActivity"
+            android:label="@string/home_apk_toolkit_title" />
+        <activity
+            android:name=".activitymonitor.AppActivityMonitorActivity"
+            android:label="@string/home_activity_monitor_title" />
+        <activity
+            android:name=".applog.AppLiveLogActivity"
+            android:label="@string/home_live_log_title" />
+        <activity
+            android:name=".flags.FeatureFlagsActivity"
+            android:label="@string/home_feature_flags_title" />
+        <activity
+            android:name=".hiddenpages.HiddenPagesActivity"
+            android:label="@string/home_hidden_pages_title" />
+        <activity
+            android:name=".lab.ShizukuSecretLabActivity"
+            android:label="@string/home_secret_lab_title" />
+        <activity
+            android:name=".battery.BatteryMonitorActivity"
+            android:label="@string/bat_title" />
+        <activity
+            android:name=".autostart.AutoStartActivity"
+            android:label="@string/as_title" />
+        <activity
+            android:name=".notifications.NotificationControlActivity"
+            android:label="@string/nc_title" />
+        <activity
+            android:name=".storage.StorageAnalyzerActivity"
+            android:label="@string/st_title" />
+        <activity
+            android:name=".antifeatures.AntiFeaturesActivity"
+            android:label="@string/home_antifeatures_title" />
+        <activity
+            android:name=".deviceinfo.DeviceInfoActivity"
+            android:label="@string/home_device_info_title" />
+        <activity
+            android:name=".cachetranslator.CacheTranslatorActivity"
+            android:label="@string/home_cache_translator_title" />
+        <activity
+            android:name=".automation.AutomationActivity"
+            android:label="@string/home_script_automation_title" />
+        <activity
+            android:name=".ipc.BinderIpcActivity"
+            android:label="@string/home_ipc_inspector_title" />
+        <activity
+            android:name=".watchdog.ShizukuBridgeActivity"
+            android:label="@string/home_shizuku_bridge_title" />
+        <activity
+            android:name=".input.InputControlActivity"
+            android:label="@string/home_input_control_title" />
+        <activity
+            android:name=".kernel.KernelTunerActivity"
+            android:label="@string/home_kernel_inspector_title" />
+        <activity
+            android:name=".policy.DevicePolicyActivity"
+            android:label="@string/home_policy_inspector_title" />
+        <activity
+            android:name=".authority.AuthorityActivity"
+            android:label="@string/home_authority_title" />
+        <activity
+            android:name=".filevault.FileVaultActivity"
+            android:label="@string/home_file_vault_title" />
+        <activity
+            android:name=".intents.IntentSnifferActivity"
+            android:label="@string/home_intent_sniffer_title" />
+        <activity
+            android:name=".sensors.SensorLabActivity"
+            android:label="@string/home_sensor_lab_title" />
+        <activity
+            android:name=".certs.CertInspectorActivity"
+            android:label="@string/home_cert_inspector_title" />
+        <activity
+            android:name=".certs.CertLabActivity"
+            android:label="@string/home_cert_lab_title" />
+        <activity
+            android:name=".watchdoghooks.ServiceWatchdogActivity"
+            android:label="@string/home_service_watchdog_title" />
+        <activity
+            android:name=".forensics.CrashForensicsActivity"
+            android:label="@string/home_crash_forensics_title" />
+        <activity
+            android:name=".radiolab.RadioLabActivity"
+            android:label="@string/home_radio_lab_title" />
+        <activity
+            android:name=".ghostsweeper.GhostSweeperActivity"
+            android:label="@string/home_ghost_sweeper_title" />
+        <activity
+            android:name=".overlaystudio.OverlayStudioActivity"
+            android:label="@string/home_overlay_studio_title" />
+        <activity
+            android:name=".health.HealthMonitorActivity"
+            android:label="@string/home_health_title" />
+        <activity
+            android:name=".score.SystemScoreActivity"
+            android:label="@string/home_system_score_title" />
+        <activity
             android:name=".stealth.StealthTutorialActivity"
             android:label="@string/home_stealth_title"
             android:windowSoftInputMode="adjustResize" />
@@ -129,6 +281,13 @@
             android:label="@string/starter" />
         <activity
             android:name=".settings.BugReportDialogActivity"
+            android:theme="@style/Theme.App.DialogHost"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:exported="false" />
+        <activity
+            android:name=".tiles.AutomationPickerActivity"
             android:theme="@style/Theme.App.DialogHost"
             android:taskAffinity=""
             android:excludeFromRecents="true"
@@ -204,6 +363,94 @@
                     The watchdog service is opt-in and toggleable via settings, so users can choose to disable it at any time if not desired." />
         </service>
 
+        <service
+            android:name=".tiles.ShizukuStartTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_shizuku_24"
+            android:label="@string/qs_tile_shizuku"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tiles.AutomationPickerTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_automation_24"
+            android:label="@string/qs_tile_automations"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tiles.FirewallTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_firewall_24"
+            android:label="@string/qs_tile_firewall"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tiles.PrivacyTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_privacy_24"
+            android:label="@string/qs_tile_privacy"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tiles.PrivateDnsTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_dns_24"
+            android:label="@string/qs_tile_dns"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tiles.FreezerTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_freezer_24"
+            android:label="@string/qs_tile_freezer"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tiles.AuthorityTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_authority_24"
+            android:label="@string/qs_tile_escalate"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tiles.WatchdogTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_watchdog_24"
+            android:label="@string/qs_tile_watchdog"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <receiver
             android:name=".receiver.BinderRequestReceiver"
             android:directBootAware="true"
@@ -221,6 +468,15 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".receiver.PackageReplacedReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
 

@@ -24,6 +24,13 @@ subprojects { subproject ->
             }
         }
     }
+    plugins.withId("org.jetbrains.kotlin.android") {
+        tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+            kotlinOptions {
+                jvmTarget = "21"
+            }
+        }
+    }
 }
 
 def gitCommitCount = Integer.parseInt("git rev-list --count HEAD".execute([], project.rootDir).text.trim())
@@ -31,5 +38,5 @@ def baseVersionName = "13.7.0"
 def isBeta = project.hasProperty("beta")
 ext {
     versionCode = gitCommitCount
-    versionName = "${baseVersionName}${if (isBeta) "-beta" else ""}-thedjchi"
+    versionName = "${baseVersionName}${if (isBeta) "-beta" else ""}-plus"
 }

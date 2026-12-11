@@ -127,7 +127,7 @@ class AdbStartWorker(context: Context, params: WorkerParameters) : CoroutineWork
                     unlockReceiver?.let { applicationContext.unregisterReceiver(it) }
                 }
             }.first()
-            
+
             AdbStarter.startAdb(applicationContext, port)
             Starter.waitForBinder()
 

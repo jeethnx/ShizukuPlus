@@ -59,14 +59,23 @@ class StartWirelessAdbViewHolder(binding: HomeStartWirelessAdbBinding, root: Vie
 
             val cr = context.contentResolver
             if (context.checkSelfPermission(WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED) {
-                Settings.Global.putInt(cr, Settings.Global.ADB_ENABLED, 1)
-                Settings.Global.putLong(cr, "adb_allowed_connection_time", 0L)
+                runCatching {
+                    Settings.Global.putInt(cr, Settings.Global.ADB_ENABLED, 1)
+                    Settings.Global.putLong(cr, "adb_allowed_connection_time", 0L)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
+                    }
+                }
             }
-        
-            val adbEnabled = Settings.Global.getInt(cr, Settings.Global.ADB_ENABLED, 0)
-            if (adbEnabled == 0) {
-                WadbEnableUsbDebuggingDialogFragment().show(context.asActivity<FragmentActivity>().supportFragmentManager)
-                return
+
+            // On Android 11+ (TLS Wireless Debugging), Wireless ADB works without USB debugging
+            // (Settings.Global.ADB_ENABLED) being toggled on — do NOT block with the Developer Options popup!
+            if (!EnvironmentUtils.isTlsSupported()) {
+                val adbEnabled = Settings.Global.getInt(cr, Settings.Global.ADB_ENABLED, 0)
+                if (adbEnabled == 0) {
+                    WadbEnableUsbDebuggingDialogFragment().show(context.asActivity<FragmentActivity>().supportFragmentManager)
+                    return
+                }
             }
 
             val tcpPort = EnvironmentUtils.getAdbTcpPort()
@@ -75,9 +84,22 @@ class StartWirelessAdbViewHolder(binding: HomeStartWirelessAdbBinding, root: Vie
             // If ADB is NOT listening to a TCP port and the device doesn't support TLS, inform the user
             if (tcpPort <= 0 && !EnvironmentUtils.isTlsSupported()) {
                 WadbNotEnabledDialogFragment().show(context.asActivity<FragmentActivity>().supportFragmentManager)
-            // If ADB IS NOT listening to a TCP port but the device supports TLS, start mDns discovery
+            // If ADB IS NOT listening to a TCP port but the device supports TLS, use cached wireless port if reachable or start mDns discovery
             } else if (tcpPort <= 0) {
-                AdbDialogFragment().show(context.asActivity<FragmentActivity>().supportFragmentManager)
+                scope.launch {
+                    val cachedPort = moe.shizuku.manager.adb.WadbAutoFetcher.getReachableCachedPort()
+                    if (cachedPort != null) {
+                        val intent = Intent(context, StarterActivity::class.java).apply {
+                            putExtra(StarterActivity.EXTRA_PORT, cachedPort)
+                        }
+                        context.startActivity(intent)
+                    } else {
+                        val activity = runCatching { context.asActivity<FragmentActivity>() }.getOrNull()
+                        if (activity != null && !activity.isFinishing && !activity.isDestroyed) {
+                            AdbDialogFragment().show(activity.supportFragmentManager)
+                        }
+                    }
+                }
             // If ADB IS listening to a TCP port but the user wants to close it and use TLS instead, close the TCP port and start mDns discovery
             } else if (!tcpMode) {
                 scope.launch {
@@ -94,6 +116,8 @@ class StartWirelessAdbViewHolder(binding: HomeStartWirelessAdbBinding, root: Vie
         }
     }
 
+    private val bindingRef = binding
+
     init {
         binding.button1.setOnClickListener { v: View ->
             start(v.context, scope)
@@ -107,8 +131,7 @@ class StartWirelessAdbViewHolder(binding: HomeStartWirelessAdbBinding, root: Vie
                 onPairClicked(v.context)
             }
             binding.text1.movementMethod = LinkMovementMethod.getInstance()
-            binding.text1.text = context.getString(R.string.home_wireless_adb_description)
-                .toHtml(HtmlCompat.FROM_HTML_OPTION_TRIM_WHITESPACE)
+            updateDescription(binding)
         } else {
             binding.text1.text = context.getString(R.string.home_wireless_adb_description_pre_11)
                 .toHtml(HtmlCompat.FROM_HTML_OPTION_TRIM_WHITESPACE)
@@ -117,8 +140,21 @@ class StartWirelessAdbViewHolder(binding: HomeStartWirelessAdbBinding, root: Vie
         }
     }
 
+    private fun updateDescription(binding: HomeStartWirelessAdbBinding) {
+        val base = context.getString(R.string.home_wireless_adb_description)
+        val html = if (ShizukuSettings.isAdbPaired()) {
+            "$base<br><br><b>${context.getString(R.string.home_wireless_adb_already_paired)}</b>"
+        } else {
+            base
+        }
+        binding.text1.text = html.toHtml(HtmlCompat.FROM_HTML_OPTION_TRIM_WHITESPACE)
+    }
+
     override fun onBind(payloads: MutableList<Any>) {
         super.onBind(payloads)
+        if (EnvironmentUtils.isTlsSupported()) {
+            updateDescription(bindingRef)
+        }
     }
 
     @RequiresApi(Build.VERSION_CODES.R)

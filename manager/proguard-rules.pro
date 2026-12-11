@@ -42,6 +42,11 @@
     public static void main(java.lang.String[], java.lang.String, android.os.IBinder, android.os.Handler);
 }
 
+# Entrance of Terminal app_process Binder bridge
+-keep class moe.shizuku.manager.rish.ShellBridgeHelper {
+    public static void main(java.lang.String[]);
+}
+
 -assumenosideeffects class android.util.Log {
     public static *** d(...);
 }
@@ -60,6 +65,14 @@
 -keep public interface android.util.AttributeSet { *; }
 -keep public interface android.content.res.XmlResourceParser { *; }
 -keep public interface org.xmlpull.v1.** { *; }
+
+# Keep kotlinx.serialization models used in UpdateHelper release checks
+-keepattributes *Annotation*,InnerClasses,EnclosingMethod,Signature
+-dontnote kotlinx.serialization.AnnotationsKt
+-keepclassmembers class moe.shizuku.manager.utils.UpdateHelper$GitHubRelease { *; }
+-keepclassmembers class moe.shizuku.manager.utils.UpdateHelper$GitHubAsset { *; }
+-keep,includedescriptorclasses class moe.shizuku.manager.utils.UpdateHelper$GitHubRelease$$serializer { *; }
+-keep,includedescriptorclasses class moe.shizuku.manager.utils.UpdateHelper$GitHubAsset$$serializer { *; }
 
 -allowaccessmodification
 -repackageclasses rikka.shizuku

@@ -139,33 +139,37 @@ public class BinderSender {
     }
 
     private static void sendBinder(int uid, int pid) throws RemoteException {
-        List<String> packages = PackageManagerApis.getPackagesForUidNoThrow(uid);
-        if (packages.isEmpty())
-            return;
+        try {
+            List<String> packages = PackageManagerApis.getPackagesForUidNoThrow(uid);
+            if (packages.isEmpty())
+                return;
 
-        LOGGER.d("sendBinder to uid %d: packages=%s", uid, TextUtils.join(", ", packages));
+            LOGGER.d("sendBinder to uid %d: packages=%s", uid, TextUtils.join(", ", packages));
 
-        int userId = uid / 100000;
-        for (String packageName : packages) {
-            PackageInfo pi = Android17Compat.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS, userId);
-            if (pi == null || pi.requestedPermissions == null)
-                continue;
+            int userId = uid / 100000;
+            for (String packageName : packages) {
+                PackageInfo pi = Android17Compat.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS, userId);
+                if (pi == null || pi.requestedPermissions == null)
+                    continue;
 
-            if (ArraysKt.contains(pi.requestedPermissions, PERMISSION_MANAGER)) {
-                boolean granted;
-                if (pid == -1)
-                    granted = Android17Compat.checkPermission(PERMISSION_MANAGER, uid) == PackageManager.PERMISSION_GRANTED;
-                else
-                    granted = ActivityManagerApis.checkPermission(PERMISSION_MANAGER, pid, uid) == PackageManager.PERMISSION_GRANTED;
+                if (ArraysKt.contains(pi.requestedPermissions, PERMISSION_MANAGER)) {
+                    boolean granted;
+                    if (pid == -1)
+                        granted = Android17Compat.checkPermission(PERMISSION_MANAGER, uid) == PackageManager.PERMISSION_GRANTED;
+                    else
+                        granted = ActivityManagerApis.checkPermission(PERMISSION_MANAGER, pid, uid) == PackageManager.PERMISSION_GRANTED;
 
-                if (granted) {
-                    ShizukuService.sendBinderToManager(sShizukuService, userId);
+                    if (granted) {
+                        ShizukuService.sendBinderToManager(sShizukuService, userId);
+                        return;
+                    }
+                } else if (ArraysKt.contains(pi.requestedPermissions, PERMISSION)) {
+                    ShizukuService.sendBinderToUserApp(sShizukuService, packageName, userId);
                     return;
                 }
-            } else if (ArraysKt.contains(pi.requestedPermissions, PERMISSION)) {
-                ShizukuService.sendBinderToUserApp(sShizukuService, packageName, userId);
-                return;
             }
+        } catch (Throwable tr) {
+            LOGGER.w(tr, "sendBinder failed for uid=%d pid=%d", uid, pid);
         }
     }
 

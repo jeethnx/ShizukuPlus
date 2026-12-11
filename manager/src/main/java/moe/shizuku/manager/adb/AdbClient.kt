@@ -14,42 +14,52 @@ import moe.shizuku.manager.adb.AdbProtocol.A_STLS
 import moe.shizuku.manager.adb.AdbProtocol.A_STLS_VERSION
 import moe.shizuku.manager.adb.AdbProtocol.A_VERSION
 import moe.shizuku.manager.adb.AdbProtocol.A_WRTE
-import moe.shizuku.manager.ktx.logd
 import rikka.core.util.BuildUtils
 import java.io.Closeable
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.net.InetSocketAddress
 import java.net.Socket
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.net.InetSocketAddress
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.net.ssl.SSLSocket
 
 private const val TAG = "AdbClient"
 
 class AdbClient(private val host: String, private val port: Int, private val key: AdbKey) : Closeable {
 
-    private lateinit var socket: Socket
-    private lateinit var plainInputStream: DataInputStream
-    private lateinit var plainOutputStream: DataOutputStream
+    private var socket: Socket? = null
+    private var plainInputStream: DataInputStream? = null
+    private var plainOutputStream: DataOutputStream? = null
 
     private var useTls = false
 
-    private lateinit var tlsSocket: SSLSocket
-    private lateinit var tlsInputStream: DataInputStream
-    private lateinit var tlsOutputStream: DataOutputStream
+    private var tlsSocket: SSLSocket? = null
+    private var tlsInputStream: DataInputStream? = null
+    private var tlsOutputStream: DataOutputStream? = null
 
-    private val inputStream get() = if (useTls) tlsInputStream else plainInputStream
-    private val outputStream get() = if (useTls) tlsOutputStream else plainOutputStream
+    private val writeLock = Any()
 
-    fun connect() {
-        val socket = Socket()
-        val address = InetSocketAddress(host, port)
-        socket.connect(address, 5000)
+    private val inputStream: DataInputStream
+        get() = (if (useTls) tlsInputStream else plainInputStream)
+            ?: throw IllegalStateException("ADB client is not connected")
 
-        socket.tcpNoDelay = true
-        plainInputStream = DataInputStream(socket.getInputStream())
-        plainOutputStream = DataOutputStream(socket.getOutputStream())
+    private val outputStream: DataOutputStream
+        get() = (if (useTls) tlsOutputStream else plainOutputStream)
+            ?: throw IllegalStateException("ADB client is not connected")
+
+    fun connect(timeoutMs: Int = 5000, readTimeoutMs: Int = 15000) {
+        val rawSocket = Socket()
+        socket = rawSocket
+        rawSocket.connect(InetSocketAddress(host, port), timeoutMs)
+        rawSocket.tcpNoDelay = true
+        if (readTimeoutMs > 0) {
+            rawSocket.soTimeout = readTimeoutMs
+        }
+
+        plainInputStream = DataInputStream(rawSocket.getInputStream())
+        plainOutputStream = DataOutputStream(rawSocket.getOutputStream())
 
         write(A_CNXN, A_VERSION, A_MAXDATA, "host::")
 
@@ -61,17 +71,21 @@ class AdbClient(private val host: String, private val port: Int, private val key
             write(A_STLS, A_STLS_VERSION, 0)
 
             val sslContext = key.sslContext
-            tlsSocket = sslContext.socketFactory.createSocket(socket, host, port, true) as SSLSocket
-            tlsSocket.startHandshake()
+            val ssl = sslContext.socketFactory.createSocket(rawSocket, host, port, true) as SSLSocket
+            if (readTimeoutMs > 0) {
+                ssl.soTimeout = readTimeoutMs
+            }
+            tlsSocket = ssl
+            ssl.startHandshake()
             Log.d(TAG, "Handshake succeeded.")
 
-            tlsInputStream = DataInputStream(tlsSocket.inputStream)
-            tlsOutputStream = DataOutputStream(tlsSocket.outputStream)
+            tlsInputStream = DataInputStream(ssl.inputStream)
+            tlsOutputStream = DataOutputStream(ssl.outputStream)
             useTls = true
 
             message = read()
         } else if (message.command == A_AUTH) {
-            if (message.command != A_AUTH && message.arg0 != ADB_AUTH_TOKEN) error("not A_AUTH ADB_AUTH_TOKEN")
+            if (message.arg0 != ADB_AUTH_TOKEN) error("not A_AUTH ADB_AUTH_TOKEN")
             write(A_AUTH, ADB_AUTH_SIGNATURE, 0, key.sign(message.data))
 
             message = read()
@@ -95,8 +109,8 @@ class AdbClient(private val host: String, private val port: Int, private val key
                     message = read()
                     val remoteId = message.arg0
                     if (message.command == A_WRTE) {
-                        if (message.data_length > 0) {
-                            listener?.invoke(message.data!!)
+                        if (message.data_length > 0 && message.data != null) {
+                            listener?.invoke(message.data)
                         }
                         write(A_OKAY, localId, remoteId)
                     } else if (message.command == A_CLSE) {
@@ -117,13 +131,98 @@ class AdbClient(private val host: String, private val port: Int, private val key
         }
     }
 
-    private fun write(command: Int, arg0: Int, arg1: Int, data: ByteArray? = null) = write(AdbMessage(command, arg0, arg1, data))
+    /**
+     * Opens an interactive ADB shell stream (LADB-style) over this connected client.
+     * Clears socket read timeout so idle interactive sessions never time out.
+     */
+    fun openShell(onOutput: (ByteArray) -> Unit, onClosed: (Throwable?) -> Unit): InteractiveShell {
+        runCatching { socket?.soTimeout = 0 }
+        runCatching { tlsSocket?.soTimeout = 0 }
 
-    private fun write(command: Int, arg0: Int, arg1: Int, data: String) = write(AdbMessage(command, arg0, arg1, data))
+        val localId = 1
+        write(A_OPEN, localId, 0, "shell:")
+
+        val first = read()
+        if (first.command != A_OKAY) {
+            if (first.command == A_CLSE) {
+                runCatching { write(A_CLSE, localId, first.arg0) }
+            }
+            error("Failed to open ADB shell stream (response=${first.command})")
+        }
+        val remoteId = first.arg0
+        val shell = InteractiveShell(localId, remoteId, onOutput, onClosed)
+        shell.startReader()
+        return shell
+    }
+
+    inner class InteractiveShell(
+        private val localId: Int,
+        private val remoteId: Int,
+        private val onOutput: (ByteArray) -> Unit,
+        private val onClosed: (Throwable?) -> Unit
+    ) : Closeable {
+
+        private val closed = AtomicBoolean(false)
+
+        internal fun startReader() {
+            val thread = Thread({
+                var closeError: Throwable? = null
+                try {
+                    while (!closed.get()) {
+                        val message = read()
+                        when (message.command) {
+                            A_WRTE -> {
+                                if (message.data_length > 0 && message.data != null) {
+                                    onOutput(message.data)
+                                }
+                                write(A_OKAY, localId, message.arg0)
+                            }
+                            A_OKAY -> {
+                                // Flow control acknowledgement from adbd
+                            }
+                            A_CLSE -> {
+                                runCatching { write(A_CLSE, localId, message.arg0) }
+                                break
+                            }
+                        }
+                    }
+                } catch (t: Throwable) {
+                    if (!closed.get()) {
+                        closeError = t
+                    }
+                } finally {
+                    closed.set(true)
+                    onClosed(closeError)
+                }
+            }, "AdbInteractiveShell")
+            thread.isDaemon = true
+            thread.start()
+        }
+
+        fun sendBytes(bytes: ByteArray) {
+            if (closed.get() || bytes.isEmpty()) return
+            write(A_WRTE, localId, remoteId, bytes)
+        }
+
+        override fun close() {
+            if (closed.compareAndSet(false, true)) {
+                runCatching { write(A_CLSE, localId, remoteId) }
+                runCatching { this@AdbClient.close() }
+            }
+        }
+    }
+
+    private fun write(command: Int, arg0: Int, arg1: Int, data: ByteArray? = null) =
+        write(AdbMessage(command, arg0, arg1, data))
+
+    private fun write(command: Int, arg0: Int, arg1: Int, data: String) =
+        write(AdbMessage(command, arg0, arg1, data))
 
     private fun write(message: AdbMessage) {
-        outputStream.write(message.toByteArray())
-        outputStream.flush()
+        synchronized(writeLock) {
+            outputStream.write(message.toByteArray())
+            outputStream.flush()
+        }
         Log.d(TAG, "write ${message.toStringShort()}")
     }
 
@@ -139,9 +238,11 @@ class AdbClient(private val host: String, private val port: Int, private val key
         val checksum = buffer.int
         val magic = buffer.int
         val data: ByteArray?
-        if (dataLength >= 0) {
+        if (dataLength > 0) {
             data = ByteArray(dataLength)
             inputStream.readFully(data, 0, dataLength)
+        } else if (dataLength == 0) {
+            data = ByteArray(0)
         } else {
             data = null
         }
@@ -152,32 +253,13 @@ class AdbClient(private val host: String, private val port: Int, private val key
     }
 
     override fun close() {
-        try {
-            plainInputStream.close()
-        } catch (e: Throwable) {
-        }
-        try {
-            plainOutputStream.close()
-        } catch (e: Throwable) {
-        }
-        try {
-            socket.close()
-        } catch (e: Exception) {
-        }
-
+        runCatching { plainInputStream?.close() }
+        runCatching { plainOutputStream?.close() }
+        runCatching { socket?.close() }
         if (useTls) {
-            try {
-                tlsInputStream.close()
-            } catch (e: Throwable) {
-            }
-            try {
-                tlsOutputStream.close()
-            } catch (e: Throwable) {
-            }
-            try {
-                tlsSocket.close()
-            } catch (e: Exception) {
-            }
+            runCatching { tlsInputStream?.close() }
+            runCatching { tlsOutputStream?.close() }
+            runCatching { tlsSocket?.close() }
         }
     }
 }

@@ -1,4 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <attr name="appColorPrimary" format="reference" />
+
+    <declare-styleable name="MaterialSliderPreference">
+        <attr name="sliderValueFrom" format="float" />
+        <attr name="sliderValueTo" format="float" />
+        <attr name="sliderStepSize" format="float" />
+        <attr name="sliderDefaultValue" format="float" />
+        <attr name="sliderUnit" format="string" />
+        <attr name="sliderIsFloat" format="boolean" />
+        <attr name="sliderStoreAsString" format="boolean" />
+        <attr name="sliderDecimals" format="integer" />
+    </declare-styleable>
 </resources>

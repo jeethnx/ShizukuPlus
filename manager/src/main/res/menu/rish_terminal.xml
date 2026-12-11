@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/action_terminal_scripts"
+        android:title="@string/terminal_menu_scripts"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_terminal_run_automation"
+        android:title="Run Automation Rule"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_terminal_shell_tools"
+        android:title="@string/terminal_menu_shell_tools"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_terminal_auth_audit"
+        android:title="Authority &amp; Pixel Audit"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_terminal_net_diag"
+        android:title="Network &amp; DNS Diagnostics"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_terminal_wakelock"
+        android:checkable="true"
+        android:title="@string/terminal_menu_wakelock"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_terminal_new_session"
+        android:title="@string/terminal_menu_new_session"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_terminal_export_rish"
+        android:title="@string/terminal_menu_export_rish"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_terminal_snippets"
+        android:title="@string/terminal_menu_snippets"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_terminal_search"
+        android:title="@string/terminal_menu_search"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_terminal_font_size"
+        android:title="@string/terminal_menu_font_size"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_terminal_copy"
+        android:title="@string/terminal_menu_copy"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_terminal_export"
+        android:title="@string/terminal_menu_export"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_terminal_clear"
+        android:title="@string/terminal_menu_clear"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_terminal_reconnect"
+        android:title="@string/terminal_menu_reconnect"
+        app:showAsAction="never" />
+
+</menu>

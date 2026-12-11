@@ -116,6 +116,27 @@
         <item name="android:layout_marginTop">2dp</item>
     </style>
 
+    <style name="CapsuleEditText">
+        <item name="android:background">@drawable/bg_capsule_input</item>
+        <item name="android:minHeight">54dp</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingBottom">12dp</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+        <item name="android:textColorHint">?attr/colorOnSurfaceVariant</item>
+        <item name="android:gravity">center_vertical</item>
+    </style>
+
+    <style name="CapsuleTextInputLayout" parent="@style/Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxCornerRadiusTopStart">28dp</item>
+        <item name="boxCornerRadiusTopEnd">28dp</item>
+        <item name="boxCornerRadiusBottomStart">28dp</item>
+        <item name="boxCornerRadiusBottomEnd">28dp</item>
+        <item name="boxBackgroundColor">?attr/colorSurfaceContainerHigh</item>
+    </style>
+
     <style name="Theme.App.DialogHost" parent="Theme.Material3Expressive.DayNight.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>

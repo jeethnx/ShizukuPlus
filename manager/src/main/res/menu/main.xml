@@ -2,10 +2,27 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
 
     <item
+        android:id="@+id/action_search"
+        android:icon="@drawable/ic_search_24"
+        android:title="@string/action_search"
+        android:showAsAction="ifRoom"/>
+
+    <item
+        android:id="@+id/action_terminal"
+        android:icon="@drawable/ic_terminal_24"
+        android:title="@string/home_terminal_title"
+        android:showAsAction="ifRoom"/>
+
+    <item
         android:id="@+id/action_settings"
         android:icon="@drawable/ic_action_settings_24dp"
         android:title="@string/settings_title"
         android:showAsAction="ifRoom"/>
+
+    <item
+        android:id="@+id/action_diagnostics"
+        android:title="@string/action_diagnostics"
+        android:showAsAction="never"/>
 
     <item
         android:id="@+id/action_stop"

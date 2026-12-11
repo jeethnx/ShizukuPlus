@@ -1,123 +1,101 @@
 <div align="center">
-   
-# Shizuku
 
-An Android app that allows other apps to use system-level APIs that require ADB/root privileges.
+# Shizuku+
 
-**I'm pausing maintenance for the time being, I simply haven't had time to work on this and it was a side project.**
+**Privileged Android Security, Privacy, Forensics, Radio, PKI & System Control Suite**
 
-[![Stars](https://img.shields.io/github/stars/thedjchi/Shizuku?style=for-the-badge&color=bfb330&labelColor=807820&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHRpdGxlPnN0YXI8L3RpdGxlPjxwYXRoIGQ9Ik0xMiwxNy4yN0wxOC4xOCwyMUwxNi41NCwxMy45N0wyMiw5LjI0TDE0LjgxLDguNjJMMTIsMkw5LjE5LDguNjJMMiw5LjI0TDcuNDUsMTMuOTdMNS44MiwyMUwxMiwxNy4yN1oiIGZpbGw9IndoaXRlIiAvPjwvc3ZnPg==)](https://github.com/thedjchi/Shizuku/stargazers)
-[![Downloads](https://img.shields.io/github/downloads/thedjchi/Shizuku/total?style=for-the-badge&color=bf7830&labelColor=805020&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHRpdGxlPmRvd25sb2FkPC90aXRsZT48cGF0aCBkPSJNNSwyMEgxOVYxOEg1TTE5LDlIMTVWM0g5VjlINUwxMiwxNkwxOSw5WiIgZmlsbD0id2hpdGUiIC8+PC9zdmc+)](https://github.com/thedjchi/Shizuku/releases)
-
-[![Latest Stable](https://img.shields.io/github/v/release/thedjchi/Shizuku?style=for-the-badge&color=3060bf&labelColor=204080&label=Latest%20Stable&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjRweCIgdmlld0JveD0iMCAtOTYwIDk2MCA5NjAiIHdpZHRoPSIyNHB4IiBmaWxsPSIjZTNlM2UzIj48cGF0aCBkPSJNNDQwLTgycS03Ni04LTE0MS41LTQxLjV0LTExNC04N1ExMzYtMjY0IDEwOC0zMzNUODAtNDgwcTAtOTEgMzYuNS0xNjhUMjE2LTc4MGgtOTZ2LTgwaDI0MHYyNDBoLTgwdi0xMDlxLTU1IDQ0LTg3LjUgMTA4LjVUMTYwLTQ4MHEwIDEyMyA4MC41IDIxMi41VDQ0MC0xNjN2ODFabS0xNy0yMTRMMjU0LTQ2Nmw1Ni01NiAxMTMgMTEzIDIyNy0yMjcgNTYgNTctMjgzIDI4M1ptMTc3IDE5NnYtMjQwaDgwdjEwOXE1NS00NSA4Ny41LTEwOVQ4MDAtNDgwcTAtMTIzLTgwLjUtMjEyLjVUNTIwLTc5N3YtODFxMTUyIDE1IDI1NiAxMjh0MTA0IDI3MHEwIDkxLTM2LjUgMTY4VDc0NC0xODBoOTZ2ODBINjAwWiIvPjwvc3ZnPg==)](https://github.com/thedjchi/Shizuku/releases/latest?q=prerelease%3Afalse&expanded=true)
-[![Latest Beta](https://img.shields.io/github/v/release/thedjchi/Shizuku?sort=semver&style=for-the-badge&color=30bf60&labelColor=208040&label=Latest%20Beta&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjRweCIgdmlld0JveD0iMCAtOTYwIDk2MCA5NjAiIHdpZHRoPSIyNHB4IiBmaWxsPSIjZTNlM2UzIj48cGF0aCBkPSJNMjAwLTEyMHEtNTEgMC03Mi41LTQ1LjVUMTM4LTI1MGwyMjItMjcwdi0yNDBoLTQwcS0xNyAwLTI4LjUtMTEuNVQyODAtODAwcTAtMTcgMTEuNS0yOC41VDMyMC04NDBoMzIwcTE3IDAgMjguNSAxMS41VDY4MC04MDBxMCAxNy0xMS41IDI4LjVUNjQwLTc2MGgtNDB2MjQwbDIyMiAyNzBxMzIgMzkgMTAuNSA4NC41VDc2MC0xMjBIMjAwWm04MC0xMjBoNDAwTDU0NC00MDBINDE2TDI4MC0yNDBabS04MCA0MGg1NjBMNTIwLTQ5MnYtMjY4aC04MHYyNjhMMjAwLTIwMFptMjgwLTI4MFoiLz48L3N2Zz4=)](https://github.com/thedjchi/Shizuku/releases)
-
-[![Bug Reports](https://img.shields.io/github/issues-search/thedjchi/Shizuku?query=label%3Abug%20state%3Aopen&style=for-the-badge&color=bf3030&labelColor=802020&label=Bug%20Reports)](https://github.com/thedjchi/Shizuku/issues?q=is%3Aissue%20state%3Aopen%20label%3Abug)
-[![Feature Requests](https://img.shields.io/github/issues-search/thedjchi/Shizuku?query=label%3Aenhancement%20state%3Aopen&style=for-the-badge&color=30a7bf&labelColor=207080&label=Feature%20Requests)](https://github.com/thedjchi/Shizuku/issues?q=is%3Aissue%20state%3Aopen%20label%3Aenhancement)
-
-[![Translate on Crowdin](https://img.shields.io/badge/Translate%20on%20Crowdin-2e3340?style=for-the-badge&logo=crowdin&logoColor=ffffff)](https://crowdin.com/project/shizuku)
-[![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-bfb330?style=for-the-badge&logo=buymeacoffee&logoColor=ffffff)](https://www.buymeacoffee.com/thedjchi)
+Built on top of the original [**Shizuku**](https://github.com/RikkaApps/Shizuku) ADB/Root Binder bridge by **RikkaApps** to unlock deep OS hardening, kernel & network inspection, hardware telemetry, and system control—without requiring a VPN slot or custom ROM.
 
 </div>
 
-## ⚠️ Disclaimer
+---
 
-This is a **FORK** of Shizuku. If you are looking for the original version, please visit the [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku) repository.
+## Disclaimer & Open Contribution Notice
 
-## ⬇️ Download
+> **AI Vibe-Coded Project — Free to Fork & Contribute**
+>
+> This app (**Shizuku+**) was created through **AI vibe coding** on top of the open-source Shizuku foundation. While features have been built and tested on real devices, edge cases, OEM quirks, and rough edges may still exist—use privileged system toggles responsibly.
+>
+> - **Free to fork:** You are completely welcome to fork, modify, learn from, or build upon this repository under the Apache License 2.0 ([LICENSE](LICENSE)).
+> - **Contributions welcome & credited:** Bug reports, fixes, PRs, translations, and feature ideas are **always appreciated and will be credited**.
 
-Get the latest [stable](https://github.com/thedjchi/Shizuku/releases/latest) or [beta](https://github.com/thedjchi/Shizuku/releases) version.
+---
 
-All versions are distributed via [GitHub Releases](https://github.com/thedjchi/Shizuku/releases).
+## Credits & Attribution
 
-## ✨ Added Features
+Full credit and huge thanks go to the original creators of **Shizuku** (**RikkaApps** / **RikkaW** and all upstream contributors) for designing and building the Shizuku privileged Binder architecture that makes everything in this app possible.
 
-This version of Shizuku includes some extra features over the original version, such as:
-* **More robust "start on boot":** waits for a Wi-Fi connection before starting the Shizuku service
-* **TCP mode:** (i.e., the `adb tcpip` command) once Shizuku successfully starts with Wi-Fi after a reboot, you can stop/restart Shizuku without a Wi-Fi connection!
-* **Watchdog service:** automatically restarts Shizuku if it stops unexpectedly, and can alert you of crashes/potential fixes
-* **Start/stop intents:** toggle Shizuku on-demand using automation apps (e.g., Tasker, MacroDroid, Automate)
-* **[BETA] Stealth mode:** hide Shizuku from other apps that don't work when Shizuku is installed
-* **[BETA] In-app updates:** option to automatically check for new updates, and can automatically download/install the latest version from GitHub
-* **Android/Google TV and VR headset support:** UI is now compatible with D-Pad remotes, all TVs are supported (including Android 14+ TVs that require pairing), and the multi-window pairing dialog is toggleable in settings for VR headsets
-* **MediaTek support:** fixes a critical bug in the original v13.6.0 which prevented Shizuku from working on MediaTek devices
-* And more!
+- **Original Shizuku Repository:** [https://github.com/RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku)
+- **Original Shizuku Documentation:** [https://shizuku.rikka.app](https://shizuku.rikka.app)
+- **License:** Apache License 2.0 ([LICENSE](LICENSE))
 
-## 📝 User Guide
+---
 
-Please read the [wiki](https://github.com/thedjchi/Shizuku/wiki) for setup, info, and troubleshooting steps.
+## All Features
 
-## ☑️ Requirements
+### Security & Privacy Hardening
+- **System Score & Sanitized Posture Report**: One-tap 7-domain security audit (Authority, Anti-Features, Network/Firewall/DNS, OS Policy & Boot Integrity, CA Trust, Service Watchdog hooks, and Health/Crash Forensics) with sanitized Markdown & JSON export that strips personal device IDs.
+- **Native No-VPN Firewall**: Kernel BPF Chain3 + Android `netpolicy` enforcement, per-app blocking, allowlist/denylist modes, global background network lock, metered Wi-Fi rules, and auto-block for newly installed apps—without occupying Android's VPN slot.
+- **Tracker Blocker**: Live rules across 28 curated threat & tracker intelligence feeds, per-app component/receiver neutralization, and live TrackerControl connection monitoring.
+- **Malware Shield**: Deep installed-package & anomaly scanner powered by threat-intel feeds (URLHaus, HaGeZi, and more) with one-tap quarantine/disable actions.
+- **Network Security & Private DNS**: Instant DNS-over-TLS presets (AdGuard, Mullvad, Quad9, Cloudflare, custom hostnames), DNS leak checks, active socket inspection, and ping/DNS diagnostics.
+- **Anti-Features & Privacy Suite (22 Countermeasures)**: OS-wide hardware Microphone & Camera kill-switches (`sensor_privacy`), Anti-2G IMSI-catcher radio guard, Anti-Evil-Twin Wi-Fi BSSID pinning, Anti-Clipboard snooping, Anti-Screen-Record leak protection, Cross-App Anti-Fingerprinting, Privacy Sandbox/AdServices disablement, Content Capture & Assist blocking, and OEM telemetry neutralizers.
+- **AppOps Privacy Manager & OS Policy Inspector**: Granular AppOps permission editor alongside Device Admin, UserManager restrictions, Verified Boot, SELinux posture, and global/secure OS policy toggles.
+- **Authority & Capability Assessor**: Animated live privilege gauge inspecting UID/capabilities, protected shell permissions, SELinux mode, and multi-method privilege escalation (`PrivilegeEscalator`).
+- **Cert Inspector & Cert Lab**: Full System, User, and StrongBox CA trust store auditor with MITM detection, plus a 6-tab PKI / Certificate Creator Suite (Root/Intermediate CAs, TLS/mTLS, Code Signing, S/MIME, OCSP/CRL) supporting RSA, ECDSA, and EdDSA.
+- **Service Watchdog**: Audits high-privilege Accessibility services, Notification Listeners, Autofill providers, IMEs, and Assistant hooks.
 
-**Minimum Version: Android 7+**
-- **Root mode:** Requires a rooted device
-- **Wireless Debugging mode:** Works on Android 11+ and all Android TVs
-- **PC mode:** Works on all devices
-- **Start on boot:** Available only when using Wireless Debugging or Root mode
+### Monitoring, Radio & Forensics
+- **Radio Lab**: Deep telemetry and control for Wi-Fi 6E/7 (including MLO / multi-link details), Cellular (5G NR / LTE bands, PCI, EARFCN/NR-ARFCN), Bluetooth/BLE, UWB, NFC, GNSS satellites, and Wi-Fi scan unthrottling.
+- **Universal Device Info & Hardware Inspector**: Detailed SoC, GPU, thermal zones, DRM/Widevine, partitions, display modes, and memory diagnostics.
+- **Sensor Lab & Battery Monitor**: Live sensor HAL telemetry, hardware mic/camera sensor privacy controls, battery current/voltage/cycle/health stats, WakeLock & per-app mAh drain breakdown, Battery Saver, and Deep Doze controls.
+- **Kernel Inspector & App Activity Monitor**: Sysctl/ZRAM/thermal inspection, one-tap RAM & cache reclaim, and live running process/task monitoring.
+- **Crash Forensics & Live Diagnostics**: Persistent DropBox crash, ANR, and tombstone analyzer with export, plus a pause-friendly live Logcat console.
+- **Self-Healing Health Monitor & AES-256-GCM Vault**: Periodic 8-module health checks with background auto-repair and StrongBox/TEE-backed encrypted settings & rules backup/restore (`SecureVault`).
+- **Cache Translator**: Offline decoder for Android Binary XML (ABX), Protobuf, SQLite databases, Gzip streams, and raw hex dumps.
 
-## 🔒 Privacy
+### Privileged Power Tools & Automation
+- **File Vault / Filesystem Map**: Privileged explorer across `/`, `/system`, `/vendor`, `/data/local/tmp`, `/Android/data`, and `/Android/obb` with search and export to Downloads.
+- **Ghost Sweeper & Hardened Debloater**: Scans and cleans kept-data residue left by uninstalled apps, plus a cataloged package debloater with hardened safety guards and restore support.
+- **Overlay Studio & Secret Lab**: Custom Material You RRO color-seed injection, display DPI/size tuning, status bar icon cloaking, monochrome focus mode, clean screenshot Demo Mode bar, freeform/desktop window overrides, GPU profiling HUD, ART AOT compiler, and lossless screencap/screenrecord.
+- **Intent Sniffer, Feature Flags & Hidden Pages**: Live Intent/Broadcast monitor with URL tracker stripping, Android `device_config` feature flag editor, and hidden OEM/system activity launcher.
+- **App Freezer, Auto-Start, Notifications, Input Control & APK Toolkit**: Batch app hibernation, boot/broadcast receiver control, DND & notification channel control, refresh-rate/animation/touch tuning, and silent/split APK installer & extractor.
+- **Interactive Rish Terminal, Binder/IPC Inspector & Automation**: Full VT100 terminal with `shz-*` CLI toolkit, `su`/`sudo` bridge, Java Binder bridge, live Binder/IPC client inspector, Quick Settings tiles (Shizuku Start, Firewall, Privacy Mute, Private DNS, Freezer, Watchdog, Authority, Automation Picker), scheduled & on-connect script automations, Stealth Mode, and Watchdog keepalive.
 
-Shizuku takes user privacy very seriously.
+### Visual Polish & Theming
+- **Shizuku Indigo Default Theme & Theme-Aware Boot Animation**: Default `#4354C4` / `#7886DD` Shizuku Indigo palette with Charcoal Dark, Pure Black AMOLED, 7 Pastel accents, and System Dynamic Colors—plus a custom bottom-left Shizuku+ animated cat boot splash that adapts its circle & hexagon to your active app theme while keeping the cat and `+` pure white.
 
-* No tracking or analytics
-* No telemetry
-* No proprietary libraries
-* No Google Play Services
-* Open-source codebase
-* Reproducible builds
-* Internet access is only used for wireless debugging connections and to fetch updates from GitHub
-* Only required permissions are declared
+---
 
-### Permissions
+## Requirements
 
-* **INTERNET:** required for the wireless debugging start mode to work. Also used to fetch updates from GitHub
-* **ACCESS_NETWORK_STATE:** used to determine when Wi-Fi is available for background start via wireless debugging
-* **POST_NOTIFICATIONS:** required for pairing notification and other alerts
-* **RECEIVE_BOOT_COMPLETED:** required for start on boot
-* **FOREGROUND_SERVICE:** prevents watchdog from being killed
-* **REQUEST_IGNORE_BATTERY_OPTIMIZATIONS:** prevents start on boot and watchdog services from being killed
-* **WRITE_SECURE_SETTINGS:** used to toggle USB and wireless debugging in the background when starting/stopping Shizuku
-* **REQUEST_DELETE_PACKAGES:** used to request uninstall for Shizuku/stub when using stealth mode
-* **REQUEST_INSTALL_PACKAGES:** used to request install for app updates, as well as Shizuku stub when using stealth mode
+- **Minimum Android Version:** Android 7.0+ (API 24+)
+- **Wireless Debugging Mode:** Android 11+ (on-device pairing & background auto-start) and Android TV
+- **Root Mode:** Rooted devices (Magisk / KernelSU / APatch)
+- **PC ADB Mode:** All supported Android versions via `adb`
 
-## 🌎 Translations
+---
 
-Contribute translations through the [Crowdin project](https://crowdin.com/project/shizuku).
+## Privacy & Network Transparency
 
-## 🎁 Donations
+- **Zero analytics, ads, or background telemetry.**
+- **Sanitized exports:** System Score Markdown/JSON reports omit device serials, IMEI/IMSI, MAC addresses, BSSIDs/SSIDs, and personal usernames.
+- **When network access is used:**
+  1. Localhost/LAN ADB pairing and daemon startup for Wireless Debugging.
+  2. **User-initiated** Threat-Intel feed refreshes (Tracker Blocker / Malware Shield) and DNS/TLS connectivity probes.
 
-This Shizuku fork and all of its features will always be free, and there will never be ads. If you've found any of the added features to be useful, consider [donating](https://www.buymeacoffee.com/thedjchi) to help me maintain the project!
+---
 
-## 📱 Developer Guide
+## Building from Source
 
-### API & Demo Project
-The API guide and a demo project are available in the [Shizuku-API](https://github.com/thedjchi/Shizuku-API) repository
-
-### Notes
-
-1. Shizuku has different permissions in root and ADB mode. You can see permissions granted to ADB [here](https://cs.android.com/android/platform/superproject/main/+/main:frameworks/base/packages/Shell/AndroidManifest.xml).
-   If your app requires root permission, use `ShizukuService#getUid` to check if Shizuku is running as root or ADB, or use `ShizukuService#checkPermission` to check if the server has sufficient permissions.
-2. On devices running Android 8 or lower, if you need to use Shizuku in a Service or Broadcast Receiver that might not be started by an Activity, please trigger the send binder by starting a transparent activity.
-3. Please prefer using `ShizukuBinderWrapper` instead of directly using `transactRemote` when possible, as API calls can change across Android versions.
-
-## 🤝 Contritbuting
-
-### Building the App
-
-- Clone with `git clone --recurse-submodules`
-- Run gradle task `:manager:assembleDebug` or `:manager:assembleRelease`
-
-The `:manager:assembleDebug` task generates a debuggable server. You can attach a debugger to `shizuku_server` to debug the server. In Android Studio, ensure `Run/Debug configurations > Always install with package manager` is checked, so that the server will use the latest code.
-
-### Submitting Changes
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b branch-name`)
-3. Make your changes
-4. Commit your changes (`git commit -m 'Commit message'`)
-5. Push to the branch (`git push origin branch-name`)
-6. Open a Pull Request
-
-## 📃 License
-
-All code files in this project are licensed under [Apache 2.0](LICENSE)
+1. Clone with submodules:
+   ```bash
+   git clone --recurse-submodules https://github.com/jeethnx/ShizukuPlus.git
+   ```
+2. Build Debug or Release APKs (requires **JDK 21**):
+   ```bash
+   ./gradlew :manager:assembleDebug
+   ./gradlew :manager:assembleRelease
+   ```
+3. Release APKs and R8 mappings are exported to `out/apk/` and `out/mapping/`.
+   *(Configure `signing.properties` in the project root with your own keystore for production signing; never commit keystores or credentials.)*

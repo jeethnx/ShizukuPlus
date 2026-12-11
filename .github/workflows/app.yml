@@ -1,6 +1,10 @@
 name: Build App
 
 on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
   workflow_dispatch:
     inputs:
       debug:
@@ -16,7 +20,33 @@ on:
         default: false
 
 jobs:
+  ci:
+    if: ${{ github.event_name != 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: 'recursive'
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Debug APK
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
+          ./gradlew :manager:assembleDebug :shell:assembleDebug --no-daemon
+
   build:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -35,7 +65,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          ref: ${{ inputs.prerelease && 'beta' || 'master' }}
+          ref: ${{ inputs.prerelease && 'beta' || github.ref_name }}
           submodules: 'recursive'
           fetch-depth: 0
 
@@ -117,7 +147,7 @@ jobs:
           subject-path: manager/build/outputs/apk/release/*.apk
 
   release:
-    if: ${{ !inputs.debug }}
+    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.debug }}
     needs: [build]
     runs-on: ubuntu-latest
     permissions:

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/action_firewall_connections"
+        android:title="@string/firewall_menu_connections"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_firewall_reapply"
+        android:title="@string/firewall_menu_reapply"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_firewall_allow_all"
+        android:title="@string/firewall_menu_allow_all"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_firewall_refresh"
+        android:title="@string/debloater_refresh"
+        app:showAsAction="never" />
+
+</menu>

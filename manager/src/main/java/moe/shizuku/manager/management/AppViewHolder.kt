@@ -93,6 +93,7 @@ class AppViewHolder(private val binding: AppListItemBinding) : BaseViewHolder<Pa
         }
         pkg.text = ai.packageName
         switchWidget.isChecked = AuthorizationManager.granted(packageName, uid)
+        switchWidget.jumpDrawablesToCurrentState()
         root.visibility = if (ai.metaData != null && ai.metaData.getBoolean("moe.shizuku.client.V3_REQUIRES_ROOT")) View.VISIBLE else View.GONE
 
         loadIconJob = AppIconCache.loadIconBitmapAsync(context, ai, ai.uid / 100000, icon)

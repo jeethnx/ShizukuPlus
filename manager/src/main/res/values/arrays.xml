@@ -25,4 +25,242 @@
         <item>2</item>
     </integer-array>
 
+    <string-array name="watchdog_max_restarts">
+        <item>3 restarts / 5 min</item>
+        <item>5 restarts / 5 min</item>
+        <item>10 restarts / 5 min</item>
+        <item>Unlimited</item>
+    </string-array>
+
+    <integer-array name="watchdog_max_restarts_value">
+        <item>3</item>
+        <item>5</item>
+        <item>10</item>
+        <item>0</item>
+    </integer-array>
+
+    <string-array name="terminal_font_size">
+        <item>11 sp (Compact)</item>
+        <item>12 sp</item>
+        <item>13 sp (Default)</item>
+        <item>14 sp</item>
+        <item>15 sp</item>
+        <item>16 sp (Large)</item>
+        <item>18 sp (Extra Large)</item>
+    </string-array>
+
+    <integer-array name="terminal_font_size_value">
+        <item>11</item>
+        <item>12</item>
+        <item>13</item>
+        <item>14</item>
+        <item>15</item>
+        <item>16</item>
+        <item>18</item>
+    </integer-array>
+
+    <string-array name="live_monitor_interval">
+        <item>1.5 seconds (Fast)</item>
+        <item>2.5 seconds (Default)</item>
+        <item>5 seconds (Battery Saver)</item>
+        <item>10 seconds (Slow)</item>
+    </string-array>
+
+    <string-array name="live_monitor_interval_value">
+        <item>1500</item>
+        <item>2500</item>
+        <item>5000</item>
+        <item>10000</item>
+    </string-array>
+
+    <string-array name="accent_palette_entries">
+        <item>Shizuku Indigo (Default)</item>
+        <item>Dark Pastel Lavender</item>
+        <item>Dark Pastel Sage</item>
+        <item>Dark Pastel Rose</item>
+        <item>Dark Pastel Slate Blue</item>
+        <item>Dark Pastel Amber</item>
+        <item>Dark Pastel Mint</item>
+        <item>Dark Pastel Mauve</item>
+        <item>System Dynamic Color</item>
+    </string-array>
+
+    <string-array name="accent_palette_values">
+        <item>shizuku</item>
+        <item>lavender</item>
+        <item>sage</item>
+        <item>rose</item>
+        <item>slate</item>
+        <item>amber</item>
+        <item>mint</item>
+        <item>mauve</item>
+        <item>system</item>
+    </string-array>
+
+    <string-array name="auto_heal_interval_entries">
+        <item>Every 15 minutes (Aggressive)</item>
+        <item>Every 30 minutes (Balanced)</item>
+        <item>Every 60 minutes</item>
+        <item>Every 6 hours (Battery Saver)</item>
+    </string-array>
+
+    <string-array name="auto_heal_interval_values">
+        <item>15</item>
+        <item>30</item>
+        <item>60</item>
+        <item>360</item>
+    </string-array>
+
+    <string-array name="terminal_scrollback_entries">
+        <item>500 lines (Low RAM)</item>
+        <item>1,500 lines</item>
+        <item>2,000 lines (Default)</item>
+        <item>5,000 lines (Extended)</item>
+    </string-array>
+
+    <string-array name="terminal_scrollback_values">
+        <item>500</item>
+        <item>1500</item>
+        <item>2000</item>
+        <item>5000</item>
+    </string-array>
+
+    <string-array name="system_animation_scale_entries">
+        <item>0.0× (Instant / Off)</item>
+        <item>0.25× (Ultra Snappy)</item>
+        <item>0.5× (Fast)</item>
+        <item>0.75× (Smooth)</item>
+        <item>1.0× (System Default)</item>
+        <item>1.5× (Slow)</item>
+    </string-array>
+
+    <string-array name="system_animation_scale_values">
+        <item>0.0</item>
+        <item>0.25</item>
+        <item>0.5</item>
+        <item>0.75</item>
+        <item>1.0</item>
+        <item>1.5</item>
+    </string-array>
+
+    <string-array name="quick_private_dns_entries">
+        <item>Automatic (Opportunistic)</item>
+        <item>AdGuard DNS (Tracker Block)</item>
+        <item>AdGuard Family Shield</item>
+        <item>AdGuard Unfiltered</item>
+        <item>Mullvad Base (Adblock + Malware)</item>
+        <item>Mullvad Extended Shield</item>
+        <item>Mullvad All-Block</item>
+        <item>Control D Ads &amp; Trackers (p2)</item>
+        <item>Control D Malware (p1)</item>
+        <item>Control D Unfiltered (p0)</item>
+        <item>Quad9 Malware Shield</item>
+        <item>Quad9 Unfiltered ECS</item>
+        <item>Cloudflare 1.1.1.1 (Fast DoT)</item>
+        <item>Cloudflare Malware Guard</item>
+        <item>Cloudflare Family</item>
+        <item>CleanBrowsing Security</item>
+        <item>LibreDNS Strict</item>
+        <item>DNS0 Zero EU</item>
+        <item>Off</item>
+    </string-array>
+
+    <string-array name="quick_private_dns_values">
+        <item>opportunistic</item>
+        <item>dns.adguard-dns.com</item>
+        <item>family.adguard-dns.com</item>
+        <item>unfiltered.adguard-dns.com</item>
+        <item>base.dns.mullvad.net</item>
+        <item>extended.dns.mullvad.net</item>
+        <item>all.dns.mullvad.net</item>
+        <item>p2.freedns.controld.com</item>
+        <item>p1.freedns.controld.com</item>
+        <item>p0.freedns.controld.com</item>
+        <item>dns.quad9.net</item>
+        <item>dns10.quad9.net</item>
+        <item>one.one.one.one</item>
+        <item>security.cloudflare-dns.com</item>
+        <item>family.cloudflare-dns.com</item>
+        <item>security-filter-dns.cleanbrowsing.org</item>
+        <item>dot.libredns.gr</item>
+        <item>zero.dns0.eu</item>
+        <item>off</item>
+    </string-array>
+
+    <string-array name="shell_timeout_entries">
+        <item>10 seconds (Fast Fail)</item>
+        <item>20 seconds (Default)</item>
+        <item>45 seconds (Heavy Commands)</item>
+        <item>90 seconds (Long Scripts / APK)</item>
+    </string-array>
+
+    <string-array name="shell_timeout_values">
+        <item>10</item>
+        <item>20</item>
+        <item>45</item>
+        <item>90</item>
+    </string-array>
+
+    <string-array name="activity_monitor_interval_entries">
+        <item>1.5 seconds (Ultra Live)</item>
+        <item>3 seconds (Default)</item>
+        <item>5 seconds (Balanced)</item>
+        <item>10 seconds (Battery Saver)</item>
+    </string-array>
+
+    <string-array name="activity_monitor_interval_values">
+        <item>1500</item>
+        <item>3000</item>
+        <item>5000</item>
+        <item>10000</item>
+    </string-array>
+
+    <string-array name="live_log_max_lines_entries">
+        <item>250 lines (Fast)</item>
+        <item>500 lines (Default)</item>
+        <item>1,200 lines (Deep)</item>
+        <item>2,500 lines (Extended)</item>
+    </string-array>
+
+    <string-array name="live_log_max_lines_values">
+        <item>250</item>
+        <item>500</item>
+        <item>1200</item>
+        <item>2500</item>
+    </string-array>
+
+    <string-array name="battery_temp_warn_entries">
+        <item>38°C (Strict)</item>
+        <item>40°C (Conservative)</item>
+        <item>42°C (Default)</item>
+        <item>45°C (High Load)</item>
+    </string-array>
+
+    <string-array name="battery_temp_warn_values">
+        <item>38</item>
+        <item>40</item>
+        <item>42</item>
+        <item>45</item>
+    </string-array>
+
+    <string-array name="screen_off_timeout_entries">
+        <item>15 seconds</item>
+        <item>30 seconds</item>
+        <item>1 minute (Default)</item>
+        <item>2 minutes</item>
+        <item>5 minutes</item>
+        <item>10 minutes</item>
+        <item>30 minutes</item>
+    </string-array>
+
+    <string-array name="screen_off_timeout_values">
+        <item>15000</item>
+        <item>30000</item>
+        <item>60000</item>
+        <item>120000</item>
+        <item>300000</item>
+        <item>600000</item>
+        <item>1800000</item>
+    </string-array>
+
 </resources>

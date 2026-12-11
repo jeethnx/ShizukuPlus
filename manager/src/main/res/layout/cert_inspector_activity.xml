@@ -1,0 +1,721 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    app:layout_behavior="@string/appbar_scrolling_view_behavior">
+
+    <!-- Top Mode Switcher: Trust Store Audit vs Certificate Creator Suite -->
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipToPadding="false"
+        android:paddingHorizontal="12dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="4dp"
+        android:scrollbars="none">
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/cert_mode_tabs"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            app:selectionRequired="true"
+            app:singleLine="true"
+            app:singleSelection="true">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/tab_cert_audit"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:text="Trust Store &amp; Vault" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/tab_cert_suite"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Certificate Creator Suite" />
+        </com.google.android.material.chip.ChipGroup>
+    </HorizontalScrollView>
+
+    <com.google.android.material.progressindicator.LinearProgressIndicator
+        android:id="@+id/cert_progress"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:indeterminate="true"
+        android:visibility="gone" />
+
+    <!-- TAB 1: TRUST STORE AUDIT & CREATED VAULT -->
+    <LinearLayout
+        android:id="@+id/cert_audit_container"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <com.google.android.material.card.MaterialCardView
+            style="?attr/materialCardViewFilledStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="12dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="8dp"
+            app:cardCornerRadius="18dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <TextView
+                    android:id="@+id/cert_headline"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Auditing Android CA Trust Store &amp; Keystore…"
+                    android:textAppearance="?attr/textAppearanceTitleMedium"
+                    android:textColor="?colorPrimary" />
+
+                <TextView
+                    android:id="@+id/cert_subline"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:fontFamily="monospace"
+                    android:textColor="?android:attr/textColorSecondary"
+                    android:textSize="11.5sp" />
+
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_cert_create"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="6dp"
+                            android:text="Creator Suite" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_cert_open_lab"
+                            style="?attr/materialButtonTonalStyle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="6dp"
+                            android:text="Cert Lab" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_cert_refresh"
+                            style="?attr/materialButtonTonalStyle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="6dp"
+                            android:text="Re-Audit" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_cert_sys_settings"
+                            style="?attr/materialButtonOutlinedStyle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Trust Store" />
+                    </LinearLayout>
+                </HorizontalScrollView>
+
+                <EditText
+                    android:id="@+id/cert_search"
+                    style="@style/CapsuleEditText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:hint="Search CA name, organization, SHA-256 fingerprint…"
+                    android:imeOptions="actionSearch"
+                    android:inputType="text"
+                    android:maxLines="1" />
+
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:scrollbars="none">
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/cert_filter_group"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        app:selectionRequired="true"
+                        app:singleLine="true"
+                        app:singleSelection="true">
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chip_cert_all"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:checked="true"
+                            android:text="All" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chip_cert_created"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Created Vault" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chip_cert_user"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="User CAs" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chip_cert_system"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="System CAs" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chip_cert_expiring"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Expiring / Expired" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chip_cert_keystore"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Keystore" />
+                    </com.google.android.material.chip.ChipGroup>
+                </HorizontalScrollView>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/cert_list"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:paddingHorizontal="12dp"
+            android:paddingBottom="24dp" />
+    </LinearLayout>
+
+    <!-- TAB 2: DEDICATED FULL-SCREEN CERTIFICATE CREATOR & POWER SUITE -->
+    <ScrollView
+        android:id="@+id/cert_suite_container"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingHorizontal="12dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="28dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- Card 1: Power Presets, Live JCA Providers & Signing Chain -->
+            <com.google.android.material.card.MaterialCardView
+                style="?attr/materialCardViewFilledStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                app:cardCornerRadius="18dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Certificate Preset &amp; Signing Authority"
+                        android:textAppearance="?attr/textAppearanceTitleMedium"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/suite_preset_desc"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textColor="?android:attr/textColorSecondary"
+                        android:textSize="12sp" />
+
+                    <Spinner
+                        android:id="@+id/suite_preset_spinner"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:minHeight="48dp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="Signing Issuer (Self-Signed or Chain-Signed by Vault CA)"
+                        android:textColor="?colorPrimary"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold" />
+
+                    <Spinner
+                        android:id="@+id/suite_issuer_spinner"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:minHeight="48dp" />
+
+                    <TextView
+                        android:id="@+id/suite_jca_summary"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:fontFamily="monospace"
+                        android:textColor="?android:attr/textColorSecondary"
+                        android:textSize="10.5sp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Card 2: Full X.500 Subject Identity & SANs -->
+            <com.google.android.material.card.MaterialCardView
+                style="?attr/materialCardViewFilledStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                app:cardCornerRadius="18dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="X.500 Subject Distinguished Name &amp; SANs"
+                        android:textAppearance="?attr/textAppearanceTitleSmall"
+                        android:textStyle="bold" />
+
+                    <EditText
+                        android:id="@+id/suite_cn"
+                        style="@style/CapsuleEditText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:hint="Common Name (CN) — e.g. Shizuku+ Master Root CA"
+                        android:inputType="text"
+                        android:maxLines="1" />
+
+                    <EditText
+                        android:id="@+id/suite_org"
+                        style="@style/CapsuleEditText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:hint="Organization (O)"
+                        android:inputType="text"
+                        android:maxLines="1" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+
+                        <EditText
+                            android:id="@+id/suite_ou"
+                            style="@style/CapsuleEditText"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:hint="Org Unit (OU)"
+                            android:inputType="text"
+                            android:maxLines="1" />
+
+                        <EditText
+                            android:id="@+id/suite_country"
+                            style="@style/CapsuleEditText"
+                            android:layout_width="86dp"
+                            android:layout_height="wrap_content"
+                            android:hint="US"
+                            android:inputType="textCapCharacters"
+                            android:maxLength="2"
+                            android:maxLines="1" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+
+                        <EditText
+                            android:id="@+id/suite_locality"
+                            style="@style/CapsuleEditText"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:hint="City / Locality (L)"
+                            android:inputType="text"
+                            android:maxLines="1" />
+
+                        <EditText
+                            android:id="@+id/suite_state"
+                            style="@style/CapsuleEditText"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:hint="State / Province (ST)"
+                            android:inputType="text"
+                            android:maxLines="1" />
+                    </LinearLayout>
+
+                    <EditText
+                        android:id="@+id/suite_email"
+                        style="@style/CapsuleEditText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:hint="Subject Email (E — optional, e.g. admin@local)"
+                        android:inputType="textEmailAddress"
+                        android:maxLines="1" />
+
+                    <EditText
+                        android:id="@+id/suite_san"
+                        style="@style/CapsuleEditText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:hint="SANs (DNS, IPv4, IPv6, email@host, https://uri)"
+                        android:inputType="text"
+                        android:maxLines="2" />
+
+                    <EditText
+                        android:id="@+id/suite_p12_pass"
+                        style="@style/CapsuleEditText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:hint="PKCS#12 Export Password"
+                        android:inputType="text"
+                        android:maxLines="1" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Card 3: All Device Algorithms, Timing, Serial & CA Path Constraints -->
+            <com.google.android.material.card.MaterialCardView
+                style="?attr/materialCardViewFilledStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                app:cardCornerRadius="18dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Cryptography, Serial &amp; Validity Window"
+                        android:textAppearance="?attr/textAppearanceTitleSmall"
+                        android:textStyle="bold" />
+
+                    <Spinner
+                        android:id="@+id/suite_algo_spinner"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:minHeight="48dp" />
+
+                    <Spinner
+                        android:id="@+id/suite_validity_spinner"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:minHeight="48dp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+
+                        <EditText
+                            android:id="@+id/suite_custom_days"
+                            style="@style/CapsuleEditText"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:hint="Exact Days (opt)"
+                            android:inputType="number"
+                            android:maxLines="1" />
+
+                        <EditText
+                            android:id="@+id/suite_backdate_days"
+                            style="@style/CapsuleEditText"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:hint="Backdate Days (0)"
+                            android:inputType="number"
+                            android:maxLines="1" />
+                    </LinearLayout>
+
+                    <EditText
+                        android:id="@+id/suite_serial_hex"
+                        style="@style/CapsuleEditText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:hint="Custom Hex Serial (blank = 128-bit CSPRNG random)"
+                        android:inputType="text"
+                        android:maxLines="1" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/suite_sw_is_ca"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:checked="true"
+                        android:text="BasicConstraints: CA = TRUE (Certificate Authority)" />
+
+                    <Spinner
+                        android:id="@+id/suite_pathlen_spinner"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:minHeight="48dp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Card 4: All 9 KeyUsage & All 16 ExtendedKeyUsage Powers -->
+            <com.google.android.material.card.MaterialCardView
+                style="?attr/materialCardViewFilledStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                app:cardCornerRadius="18dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="All X.509 v3 Powers (9 KU + 16 EKU)"
+                            android:textAppearance="?attr/textAppearanceTitleSmall"
+                            android:textStyle="bold" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_suite_clear_all"
+                            style="?attr/materialButtonOutlinedStyle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="6dp"
+                            android:text="Clear" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_suite_max_all"
+                            style="?attr/materialButtonTonalStyle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Max All" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="KeyUsage Bits (RFC 5280 — All 9 Bits, Critical)"
+                        android:textColor="?colorPrimary"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold" />
+
+                    <CheckBox android:id="@+id/suite_ku_digsig" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="digitalSignature (TLS / Code / Auth Signing)" />
+                    <CheckBox android:id="@+id/suite_ku_nonrep" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="nonRepudiation / contentCommitment" />
+                    <CheckBox android:id="@+id/suite_ku_keyenc" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="keyEncipherment (RSA Key Exchange)" />
+                    <CheckBox android:id="@+id/suite_ku_dataenc" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="dataEncipherment (Direct Payload Encryption)" />
+                    <CheckBox android:id="@+id/suite_ku_keyagr" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="keyAgreement (ECDH / Diffie-Hellman)" />
+                    <CheckBox android:id="@+id/suite_ku_certsign" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="keyCertSign (Sign Subordinate &amp; Leaf Certs)" />
+                    <CheckBox android:id="@+id/suite_ku_crlsign" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="cRLSign (Sign Revocation Lists)" />
+                    <CheckBox android:id="@+id/suite_ku_encipher_only" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="encipherOnly (Key Agreement Encipher-Only Bit 7)" />
+                    <CheckBox android:id="@+id/suite_ku_decipher_only" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="decipherOnly (Key Agreement Decipher-Only Bit 8)" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="ExtendedKeyUsage Capabilities (All 16 Standard OIDs)"
+                        android:textColor="?colorPrimary"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold" />
+
+                    <CheckBox android:id="@+id/suite_eku_server" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="serverAuth — TLS Web / HTTPS Server" />
+                    <CheckBox android:id="@+id/suite_eku_client" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="clientAuth — TLS Web Client / Mutual TLS (mTLS)" />
+                    <CheckBox android:id="@+id/suite_eku_code" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="codeSigning — APK / Executable / Script Signing" />
+                    <CheckBox android:id="@+id/suite_eku_email" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="emailProtection — S/MIME Email Encryption &amp; Signing" />
+                    <CheckBox android:id="@+id/suite_eku_time" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="timeStamping — RFC 3161 Timestamp Authority (TSA)" />
+                    <CheckBox android:id="@+id/suite_eku_ocsp" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="OCSPSigning — RFC 6960 OCSP Responder Signing" />
+                    <CheckBox android:id="@+id/suite_eku_ipsec_end" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="ipsecEndSystem — IPsec End System Auth" />
+                    <CheckBox android:id="@+id/suite_eku_ipsec" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="ipsecTunnel — IPsec / IKEv2 VPN Tunnel" />
+                    <CheckBox android:id="@+id/suite_eku_ipsec_user" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="ipsecUser — IPsec User Identity" />
+                    <CheckBox android:id="@+id/suite_eku_eap_ppp" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="eapOverPPP — EAP-TLS over PPP / Dial / VPN" />
+                    <CheckBox android:id="@+id/suite_eku_eap_lan" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="eapOverLAN — 802.1X Enterprise Wi-Fi Auth" />
+                    <CheckBox android:id="@+id/suite_eku_smartcard" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="smartcardLogon — Smartcard / PIV / FIDO Hardware Login" />
+                    <CheckBox android:id="@+id/suite_eku_docsign" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="documentSigning — PDF &amp; Document Digital Signature" />
+                    <CheckBox android:id="@+id/suite_eku_krb_client" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="kerberosClient — Kerberos PKINIT Client" />
+                    <CheckBox android:id="@+id/suite_eku_krb_kdc" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="kerberosKDC — Kerberos PKINIT KDC" />
+                    <CheckBox android:id="@+id/suite_eku_any" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="anyExtendedKeyUsage — Universal Wildcard Authority (2.5.29.37.0)" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Card 5: Advanced X.509 v3 Extensions (Name Constraints, CRL DP, AIA, Policies, Must-Staple) -->
+            <com.google.android.material.card.MaterialCardView
+                style="?attr/materialCardViewFilledStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                app:cardCornerRadius="18dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Advanced X.509 v3 Extensions &amp; Constraints"
+                        android:textAppearance="?attr/textAppearanceTitleSmall"
+                        android:textStyle="bold" />
+
+                    <EditText
+                        android:id="@+id/suite_nc_permitted"
+                        style="@style/CapsuleEditText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:hint="CA Name Constraints — Permitted Domains (e.g. .local, .internal)"
+                        android:inputType="text"
+                        android:maxLines="1" />
+
+                    <EditText
+                        android:id="@+id/suite_nc_excluded"
+                        style="@style/CapsuleEditText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:hint="CA Name Constraints — Excluded Domains (optional)"
+                        android:inputType="text"
+                        android:maxLines="1" />
+
+                    <EditText
+                        android:id="@+id/suite_crl_url"
+                        style="@style/CapsuleEditText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:hint="CRL Distribution Point URI (e.g. http://127.0.0.1/ca.crl)"
+                        android:inputType="textUri"
+                        android:maxLines="1" />
+
+                    <EditText
+                        android:id="@+id/suite_ocsp_url"
+                        style="@style/CapsuleEditText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:hint="AIA OCSP Responder URI (e.g. http://127.0.0.1/ocsp)"
+                        android:inputType="textUri"
+                        android:maxLines="1" />
+
+                    <EditText
+                        android:id="@+id/suite_ca_issuers_url"
+                        style="@style/CapsuleEditText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:hint="AIA CA Issuers URI (e.g. http://127.0.0.1/ca.crt)"
+                        android:inputType="textUri"
+                        android:maxLines="1" />
+
+                    <EditText
+                        android:id="@+id/suite_policy_oids"
+                        style="@style/CapsuleEditText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:hint="Certificate Policy OIDs (default: 2.5.29.32.0 = anyPolicy)"
+                        android:inputType="text"
+                        android:maxLines="1" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/suite_sw_must_staple"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:checked="false"
+                        android:text="TLS Feature: OCSP Must-Staple (RFC 7633)" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/suite_sw_eku_crit"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:checked="false"
+                        android:text="Mark ExtendedKeyUsage Extension as Critical" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/suite_sw_san_crit"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:checked="false"
+                        android:text="Mark SubjectAlternativeName Extension as Critical" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_suite_generate"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:text="Generate X.509 v3 Certificate &amp; Apply Powers" />
+        </LinearLayout>
+    </ScrollView>
+
+</LinearLayout>

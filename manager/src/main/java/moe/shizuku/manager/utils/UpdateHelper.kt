@@ -61,7 +61,7 @@ object UpdateHelper {
         val version: Version,
         val filename: String,
         val url: String,
-        val digest: String
+        val digest: String?
     )
 
     @Serializable
@@ -75,7 +75,7 @@ object UpdateHelper {
     data class GitHubAsset(
         val name: String,
         val browser_download_url: String,
-        val digest: String
+        val digest: String? = null
     )
 
     private lateinit var latestRelease: Release
@@ -174,7 +174,7 @@ object UpdateHelper {
 
     private suspend fun fetchLatestRelease(): Release =
         withContext(Dispatchers.IO) {
-            val url = "https://api.github.com/repos/thedjchi/Shizuku/releases"
+            val url = "https://api.github.com/repos/RikkaApps/Shizuku/releases"
             val request = Request.Builder().url(url).build()
             val response = client.newCall(request).execute()
             val body = response.body?.string() ?: throw Exception("Couldn't fetch releases")
@@ -217,9 +217,11 @@ object UpdateHelper {
                 response.body?.byteStream()?.copyTo(out)
             }
 
-            val downloadedDigest = "sha256:" + apkFile.sha256()
-            if (downloadedDigest != digest)
-                throw SecurityException("Digest of downloaded file does not match the one reported by GitHub")
+            if (!digest.isNullOrBlank()) {
+                val downloadedDigest = "sha256:" + apkFile.sha256()
+                if (downloadedDigest != digest)
+                    throw SecurityException("Digest of downloaded file does not match the one reported by GitHub")
+            }
 
             apkFile
         }

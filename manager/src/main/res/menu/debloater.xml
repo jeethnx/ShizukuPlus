@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/action_debloater_sync_uad"
+        android:title="@string/debloater_sync_uad"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_debloater_refresh"
+        android:title="@string/debloater_refresh"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_debloater_select_recommended"
+        android:title="@string/debloater_select_recommended"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_debloater_clear_selection"
+        android:title="@string/debloater_clear_selection"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_debloater_backup_preset"
+        android:title="@string/debloater_backup_preset"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_debloater_restore_preset"
+        android:title="@string/debloater_restore_preset"
+        app:showAsAction="never" />
+
+</menu>

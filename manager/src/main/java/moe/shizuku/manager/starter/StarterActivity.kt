@@ -24,6 +24,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.AppConstants.EXTRA
 import moe.shizuku.manager.R
+import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.adb.AdbKeyException
 import moe.shizuku.manager.adb.AdbStarter
 import moe.shizuku.manager.app.AppBarActivity
@@ -49,9 +50,10 @@ class StarterActivity : AppBarActivity() {
         viewModel.output.observe(this) {
             val output = it.data!!.trim()
             if (output.endsWith(Starter.serviceStartedMessage)) {
+                val closeDelayMs = if (ShizukuSettings.getAutoCloseStarter()) 500L else 3000L
                 window?.decorView?.postDelayed({
                     if (!isFinishing) finish()
-                }, 3000)
+                }, closeDelayMs)
             } else if (it.status == Status.ERROR) {
                 var message = 0
                 when (it.error) {
@@ -124,9 +126,36 @@ class ViewModel(application: Application) : AndroidViewModel(application) {
         started = true
 
         viewModelScope.launch(handler) {
-            if (root) startRoot()
-            else AdbStarter.startAdb(appContext, port, { log(it) })
+            if (root) {
+                startRoot()
+            } else {
+                startAdbWithSmartRetry(port)
+            }
             Starter.waitForBinder({ log(it) })
+        }
+    }
+
+    private suspend fun startAdbWithSmartRetry(initialPort: Int) {
+        var currentPort = initialPort
+        try {
+            AdbStarter.startAdb(appContext, currentPort, { log(it) })
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            val shouldRetry = e is SSLProtocolException || e is ConnectException || e is java.io.EOFException
+            if (!shouldRetry) throw e
+
+            log("Transient connection error (${e.javaClass.simpleName}), retrying wireless ADB…")
+            moe.shizuku.manager.adb.WadbAutoFetcher.clearCache()
+            kotlinx.coroutines.delay(1_200L)
+
+            if (e is ConnectException) {
+                val freshPort = moe.shizuku.manager.adb.WadbAutoFetcher.discoverPort(appContext, timeoutMs = 6_000L)
+                if (freshPort != null && freshPort in 1..65535) {
+                    currentPort = freshPort
+                    log("Re-discovered Wireless ADB port: $currentPort")
+                }
+            }
+            AdbStarter.startAdb(appContext, currentPort, { log(it) })
         }
     }
 
@@ -168,5 +197,5 @@ class ViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
-    
+
 }

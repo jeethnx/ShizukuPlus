@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name" translatable="false">Shizuku</string>
+    <string name="app_name" translatable="false">Shizuku+</string>
 
     <!-- To translators: you can leave your here -->
     <string name="translation_contributors" />
@@ -263,7 +263,7 @@
     <string name="notification_auth_invalid_message">Make sure the token in your intent matches the one shown under “View intents” in the app.</string>
 
     <!-- Permission related, appears in system permission UI -->
-    <string name="permission_group_label" translatable="false">Shizuku</string>
+    <string name="permission_group_label" translatable="false">Shizuku+</string>
     <string name="permission_group_description" translatable="false">@string/permission_label</string>
     <string name="permission_label">access Shizuku</string>
     <string name="permission_description">Allow the app to use Shizuku.</string>
@@ -309,5 +309,593 @@
     <string name="dialog_requesting_legacy_message"><![CDATA[<b>%1$s</b> has modern Shizuku support, but it\'s requesting legacy Shizuku. This could because Shizuku is not running, please check in Shizuku app.<p>Legacy Shizuku has been deprecated since March 2019.]]></string>
     <string name="dialog_requesting_legacy_button_open_shizuku">Open Shizuku</string>
     <string name="wadb_notification_attempt_now">Attempt now</string>
+
+    <!-- Shizuku+ Settings Upgrades -->
+    <string name="settings_keep_wireless_adb_enabled">Keep Wireless Debugging enabled</string>
+    <string name="settings_keep_wireless_adb_enabled_summary">Do not automatically turn off Wireless Debugging after starting Shizuku</string>
+    <string name="settings_watchdog_crash_notifications">Watchdog crash notifications</string>
+    <string name="settings_watchdog_crash_notifications_summary">Show an alert when Watchdog recovers Shizuku from an unexpected stop</string>
+    <string name="settings_watchdog_max_restarts">Watchdog restart limit</string>
+    <string name="settings_auto_close_starter">Auto-close starter screen</string>
+    <string name="settings_auto_close_starter_summary">Automatically close the starter log once Shizuku is running</string>
+    <string name="settings_confirm_before_stop">Confirm before stopping Shizuku</string>
+    <string name="settings_confirm_before_stop_summary">Ask for confirmation before stopping the Shizuku service</string>
+    <string name="settings_terminal_font_size">Terminal font size</string>
+    <string name="settings_firewall_auto_reapply">Auto-reapply firewall rules</string>
+    <string name="settings_firewall_auto_reapply_summary">Automatically restore saved native firewall rules whenever Shizuku starts</string>
+
+    <!-- Diagnostics -->
+    <string name="action_diagnostics">Service Diagnostics</string>
+    <string name="diagnostics_title">Service Diagnostics</string>
+    <string name="diagnostics_empty">No crashes or restarts recorded yet.</string>
+    <string name="diagnostics_clear">Clear Log</string>
+
+    <!-- Built-in Privileged Terminal (Native rish + LADB) -->
+    <string name="terminal_requires_shizuku">Start Shizuku before opening the Terminal</string>
+    <string name="tool_requires_shizuku">Start Shizuku first to use this privileged tool</string>
+    <string name="home_terminal_builtin_desc">Native rish PTY terminal (requires Shizuku running)</string>
+    <string name="terminal_input_hint">Enter shell or adb command…</string>
+    <string name="terminal_send">Run</string>
+    <string name="terminal_search_hint">Search output…</string>
+    <string name="terminal_close_search">Close search</string>
+    <string name="terminal_copied">Terminal output copied</string>
+    <string name="terminal_menu_new_session">New Tab / Connection</string>
+    <string name="terminal_menu_export_rish">Export rish (Termux / External)</string>
+    <string name="terminal_menu_snippets">Quick Commands</string>
+    <string name="terminal_menu_search">Search Output</string>
+    <string name="terminal_menu_font_size">Font Size</string>
+    <string name="terminal_menu_copy">Copy Output</string>
+    <string name="terminal_menu_export">Export Log</string>
+    <string name="terminal_menu_clear">Clear Screen</string>
+    <string name="terminal_menu_reconnect">Reconnect Session</string>
+    <string name="terminal_mode_rish">Native rish PTY (Shizuku)</string>
+    <string name="terminal_mode_adb_auto">Direct ADB Shell (LADB Auto)</string>
+    <string name="terminal_mode_adb_custom">Direct ADB Shell (Custom host:port)</string>
+    <string name="terminal_mode_root">Root Shell (su)</string>
+
+    <!-- Canta-style App Debloater & Restorer -->
+    <string name="debloater_title">App Debloater</string>
+    <string name="debloater_subtitle">Canta-style safe debloat with 1-tap restore</string>
+    <string name="home_debloater_desc">Safely uninstall, disable, or restore bloatware without root</string>
+    <string name="debloater_search_hint">Search apps, packages, or notes…</string>
+    <string name="debloater_filter_all">All</string>
+    <string name="debloater_filter_recommended">Recommended</string>
+    <string name="debloater_filter_system">System</string>
+    <string name="debloater_filter_user">User</string>
+    <string name="debloater_filter_disabled">Disabled</string>
+    <string name="debloater_filter_uninstalled">Restorable</string>
+    <string name="debloater_loading">Loading packages via Shizuku…</string>
+    <string name="debloater_summary_format">%1$d shown · %2$d recommended bloat · %3$d restorable</string>
+    <string name="debloater_selected_count">%1$d selected</string>
+    <string name="debloater_uninstall">Uninstall</string>
+    <string name="debloater_disable">Disable</string>
+    <string name="debloater_restore">Restore</string>
+    <string name="debloater_refresh">Refresh</string>
+    <string name="debloater_select_recommended">Select Recommended</string>
+    <string name="debloater_clear_selection">Clear Selection</string>
+    <string name="debloater_batch_uninstall_title">Uninstall %1$d apps for User 0?</string>
+    <string name="debloater_batch_disable_title">Disable %1$d apps?</string>
+    <string name="debloater_batch_restore_title">Restore %1$d apps?</string>
+    <string name="debloater_unsafe_title">Critical System Package</string>
+    <string name="debloater_unsafe_warning">Warning: One or more selected apps are marked Unsafe. Removing them can destabilize Android until restored.</string>
+    <string name="debloater_batch_done">Completed: %1$d succeeded, %2$d failed</string>
+    <string name="debloater_action_uninstall">Uninstall for User 0 (Restorable)</string>
+    <string name="debloater_action_restore">Restore Package (install-existing)</string>
+    <string name="debloater_action_disable">Disable Package</string>
+    <string name="debloater_action_enable">Enable Package</string>
+    <string name="debloater_action_force_stop">Force Stop</string>
+    <string name="debloater_action_clear_data">Clear App Data</string>
+    <string name="debloater_action_inspect_terminal">Inspect in Terminal</string>
+    <string name="debloater_action_info">Details</string>
+
+    <!-- In-House Native Shizuku Firewall -->
+    <string name="firewall_title">Native Firewall</string>
+    <string name="home_firewall_desc">Device-wide no-VPN kernel BPF firewall &amp; smart presets</string>
+    <string name="firewall_master_title">Device-Wide Firewall Shield</string>
+    <string name="firewall_engine_summary">%1$s · %2$d blocked</string>
+    <string name="firewall_search_hint">Search apps, packages, or UID…</string>
+    <string name="firewall_filter_blocked">Blocked</string>
+    <string name="firewall_summary_format">%1$d apps shown · %2$d blocked</string>
+    <string name="firewall_enabled_toast">Native firewall enabled</string>
+    <string name="firewall_disabled_toast">Native firewall paused</string>
+    <string name="firewall_status_allowed">Allowed</string>
+    <string name="firewall_status_blocked">Network Blocked</string>
+    <string name="firewall_status_bg_restricted">Background Data Restricted</string>
+    <string name="firewall_block_all">Block All Network Access</string>
+    <string name="firewall_unblock_all">Allow Network Access</string>
+    <string name="firewall_restrict_background">Restrict Background Data Only</string>
+    <string name="firewall_allow_background">Allow Background Data</string>
+    <string name="firewall_inspect_netpolicy">Inspect NetPolicy in Terminal</string>
+    <string name="firewall_menu_connections">Active Connections</string>
+    <string name="firewall_menu_reapply">Re-apply All Rules</string>
+    <string name="firewall_menu_allow_all">Allow All Apps</string>
+    <string name="firewall_allow_all_confirm">Remove all firewall blocks and allow network access for every app?</string>
+    <string name="firewall_reapplied">Firewall rules re-applied</string>
+
+    <!-- Shizuku+ Power Tools -->
+    <string name="power_tools_title">Power Tools</string>
+    <string name="power_tools_subtitle">Max-privilege AppOps, Display, DNS and system controls</string>
+    <string name="home_power_tools_desc">AppOps, permissions, animation speed, DPI, Private DNS, system tweaks</string>
+    <string name="power_tools_privilege_header">Active Shizuku Privilege Level</string>
+    <string name="power_tools_btn_max_privileges">Max Out Shizuku+ Privileges</string>
+    <string name="power_tools_max_priv_done">Granted elevated shell permissions to Shizuku+</string>
+    <string name="power_tools_section_appops">AppOps</string>
+    <string name="power_tools_section_appops_desc">Grant protected shell permissions or control background/AppOps modes for any app.</string>
+    <string name="power_tools_btn_appops">Manage AppOps</string>
+    <string name="power_tools_btn_grant_perm">Grant Permissions</string>
+    <string name="power_tools_pick_app">Choose an Application</string>
+    <string name="power_tools_section_system">Performance</string>
+    <string name="power_tools_btn_animations">Animation Speed</string>
+    <string name="power_tools_btn_phantom">Phantom Processes</string>
+    <string name="power_tools_btn_trim_cache">Trim All Caches</string>
+    <string name="power_tools_btn_doze">Doze Idle</string>
+    <string name="power_tools_section_display_net">Display</string>
+    <string name="power_tools_btn_dpi">Display DPI</string>
+    <string name="power_tools_btn_private_dns">Private DNS</string>
+    <string name="power_tools_btn_adb_tcp">ADB TCP Mode</string>
+    <string name="power_tools_btn_stay_awake">Stay Awake</string>
+    <string name="power_tools_section_power">Privileged Power Controls</string>
+    <string name="power_tools_section_power_desc">Restart SystemUI or trigger hardware reboot modes directly via Shizuku.</string>
+    <string name="power_tools_btn_restart_sysui">Restart SystemUI</string>
+    <string name="power_tools_confirm_restart_sysui">Restart SystemUI now? The screen will briefly blink and return to the lock screen.</string>
+    <string name="power_tools_btn_reboot_menu">Reboot Options</string>
+
+    <!-- Wireless ADB Auto-Fetch & Pairing Improvements -->
+    <string name="settings_auto_fetch_wireless_adb">Auto-fetch Wireless Debugging</string>
+    <string name="settings_auto_fetch_wireless_adb_summary">Automatically discover Wireless Debugging and reconnect Shizuku on launch or after app updates using your saved pairing key</string>
+    <string name="home_wireless_adb_already_paired">Device already paired — tap Start (no re-pairing needed after updates).</string>
+    <string name="notification_adb_pairing_autostarting_text">Auto-starting Shizuku via Wireless Debugging…</string>
+    <string name="notification_adb_pairing_autostart_done_title">Paired &amp; Shizuku started</string>
+    <string name="notification_adb_pairing_autostart_done_text">Wireless Debugging paired and Shizuku is now running.</string>
+
+    <!-- Terminal Context -->
+    <string name="terminal_paste">Paste</string>
+
+    <!-- In-House Device Protection & Hardened Security Suite -->
+    <string name="protection_title">Device Protection</string>
+    <string name="protection_subtitle">Device hardening, telemetry, clipboard, sensor privacy</string>
+    <string name="home_protection_desc">Hardening score, telemetry shield, clipboard guard, sensor privacy</string>
+    <string name="protection_tab_modules">Protection Modules</string>
+    <string name="protection_tab_trackers">Tracker Blocker</string>
+    <string name="protection_tab_audit">Security Audit</string>
+    <string name="protection_score_header">Device Hardening Score</string>
+    <string name="protection_btn_rescan">Scan</string>
+    <string name="protection_btn_protect_now">Harden Device (Recommended)</string>
+    <string name="protection_mod_dns_title">Encrypted Private DNS (DoT)</string>
+    <string name="protection_btn_dns_preset">Choose DNS Filter</string>
+    <string name="protection_btn_dns_custom">Custom DoT</string>
+    <string name="protection_mod_telemetry_title">Telemetry Shield</string>
+    <string name="protection_mod_telemetry_desc">Limit ad tracking, disable system diagnostic uploads, and turn off background Wi-Fi/BLE scanning beacons.</string>
+    <string name="protection_telemetry_enabled">Telemetry shield enabled</string>
+    <string name="protection_telemetry_disabled">Telemetry shield disabled</string>
+    <string name="protection_mod_clipboard_title">Clipboard Privacy Guard</string>
+    <string name="protection_mod_clipboard_desc">Block non-keyboard user apps from silently reading copied passwords, 2FA codes, and text via AppOps.</string>
+    <string name="protection_mod_hardener_title">Attack Surface Hardener</string>
+    <string name="protection_btn_revoke_install">Revoke APK Install</string>
+    <string name="protection_revoke_install_confirm">Revoke unknown-source APK installation (REQUEST_INSTALL_PACKAGES) across all user apps except Shizuku+?</string>
+    <string name="protection_btn_lock_adb">Lock ADB TCP</string>
+    <string name="protection_adb_locked">Cleared exposed ADB TCP port property</string>
+    <string name="protection_btn_open_firewall">Native Firewall</string>
+    <string name="protection_search_hint">Search apps, tracker SDKs, or risk flags…</string>
+    <string name="protection_btn_block_all">Shield All</string>
+    <string name="protection_all_trackers_already_shielded">All detected tracker apps are already shielded</string>
+    <string name="protection_action_block_trackers">Shield Trackers (Hardened)</string>
+    <string name="protection_action_restore_trackers">Restore Trackers</string>
+    <string name="protection_action_block_network">Block Network (Firewall)</string>
+    <string name="protection_action_restrict_appops">Restrict Dangerous AppOps</string>
+    <string name="protection_action_quarantine">Quarantine / Freeze App</string>
+    <string name="protection_action_inspect_terminal">Inspect in Terminal</string>
+
+    <!-- Categorized Home Section Headers -->
+    <string name="home_cat_system_score">System Posture</string>
+    <string name="home_cat_status">Shizuku+ Status</string>
+    <string name="home_cat_security">Security</string>
+    <string name="home_cat_favorites">Pinned Favorites</string>
+    <string name="home_cat_search_results">Search Results</string>
+    <string name="home_search_hint">Search tools, Wi-Fi, certs, DNS, firewall…</string>
+    <string name="action_search">Search</string>
+    <string name="home_cat_tools">Tools</string>
+    <string name="home_cat_service">Service Control</string>
+    <string name="home_cat_automation">Automation</string>
+    <string name="home_cat_more">More</string>
+
+    <!-- Tracker Blocker -->
+    <string name="tb_title">Tracker Blocker</string>
+    <string name="tb_subtitle">Live connection monitor, SDK shield, threat-intel feeds</string>
+    <string name="home_tb_desc">Live TrackerControl monitor, Disconnect/Exodus/HaGeZi repos, SDK blocker</string>
+    <string name="tb_tab_live_monitor">Live Monitor</string>
+    <string name="tb_tab_app_trackers">App Trackers</string>
+    <string name="tb_tab_repositories">Repositories</string>
+    <string name="tb_live_monitoring_active">Live Tracker Monitor · Active</string>
+    <string name="tb_live_monitoring_paused">Live Tracker Monitor · Paused</string>
+    <string name="tb_btn_pause">Pause</string>
+    <string name="tb_btn_resume">Resume</string>
+    <string name="tb_btn_clear">Clear</string>
+    <string name="tb_filter_threats_only">Threats Only</string>
+    <string name="tb_live_empty_hint">Listening to live TCP/UDP sockets via Shizuku… Open apps to watch real-time connections and tracker hits appear here.</string>
+    <string name="tb_repos_desc">Sync live TrackerControl (Disconnect.me), Exodus Privacy SDK signatures, Peter Lowe, HaGeZi, URLHaus, and Phishing Army feeds.</string>
+    <string name="tb_btn_sync_repos">Sync All Feeds</string>
+    <string name="tb_btn_apply_dns_or_hosts">Apply Blocking</string>
+    <string name="tb_btn_apply_hosts_root">Apply /etc/hosts (Root)</string>
+    <string name="tb_btn_apply_dns_blocking">Set Blocking DNS</string>
+    <string name="tb_syncing_repos">Syncing threat-intelligence repositories…</string>
+    <string name="tb_action_unblock_firewall">Unblock Network (Firewall)</string>
+    <string name="tb_action_shield_app_trackers">Shield App Trackers</string>
+    <string name="tb_action_force_stop_app">Force-Stop App</string>
+
+    <!-- Malware Shield -->
+    <string name="ms_title">Malware Shield</string>
+    <string name="ms_subtitle">Spyware scanner, stalkerware heuristics, malware feeds</string>
+    <string name="home_ms_desc">Deep scan for spyware, hidden threats, URLHaus/HaGeZi TIF feeds, quarantine</string>
+    <string name="ms_tab_deep_scan">Deep Scan</string>
+    <string name="ms_tab_malware_feeds">Malware Feeds</string>
+    <string name="ms_status_scanning">Scanning device for threats…</string>
+    <string name="ms_btn_deep_scan">Deep Scan</string>
+    <string name="ms_btn_malware_dns">Malware DNS</string>
+    <string name="ms_tmp_warning_title">Suspicious Executables in /data/local/tmp</string>
+    <string name="ms_clean_empty">No high-risk spyware, stalkerware, or dropper combinations detected on user apps.</string>
+    <string name="ms_feeds_desc">Live threat-intelligence feeds tracking active malware C2, phishing domains, cryptojackers, and stalkerware infrastructure.</string>
+    <string name="ms_btn_sync_feeds">Sync Malware Feeds</string>
+    <string name="ms_btn_open_live_monitor">Open Live Monitor</string>
+    <string name="ms_action_uninstall_app">Uninstall App (Shizuku)</string>
+
+    <!-- Network Security -->
+    <string name="ns_title">Network Security</string>
+    <string name="ns_subtitle">Encrypted DNS, MITM proxy audit, Wi-Fi guard, open ports</string>
+    <string name="home_ns_desc">DNS-over-TLS, rogue HTTP proxy check, passive Wi-Fi/BLE guard, listening ports</string>
+    <string name="ns_hardening_title">Network Hardening Controls</string>
+    <string name="ns_passive_scan_title">Block Passive Scanning</string>
+    <string name="ns_passive_scan_desc">Prevents apps and system from silently tracking nearby Wi-Fi/Bluetooth beacons even when radios are off.</string>
+    <string name="ns_wifi_wakeup_title">Disable Wi-Fi Auto-Wake</string>
+    <string name="ns_wifi_wakeup_desc">Stops Wi-Fi from auto-enabling near saved networks or prompting to join insecure open hotspots.</string>
+    <string name="ns_captive_portal_title">Captive Portal Privacy</string>
+    <string name="ns_captive_portal_desc">Disables automatic Google connectivity/captive-portal pings (turn off temporarily for hotel/airport Wi-Fi logins).</string>
+    <string name="ns_btn_clear_proxy">Clear HTTP Proxy</string>
+    <string name="ns_proxy_cleared">Global HTTP proxy settings cleared</string>
+    <string name="ns_ports_title">Open Local Listening Ports</string>
+
+    <!-- Device Protection Additional Hardening Controls -->
+    <string name="dp_sensor_guard_title">Background Sensor Guard</string>
+    <string name="dp_sensor_guard_desc">Restrict silent background high-power location tracking and push tracker-bearing apps into Android\'s Restricted Standby bucket.</string>
+    <string name="dp_btn_harden_location">Restrict Bg Location</string>
+    <string name="dp_harden_location_confirm">Restrict background high-power location AppOps across non-system apps?</string>
+    <string name="dp_btn_restrict_standby">Restrict Tracker Standby</string>
+    <string name="dp_pkg_verifier_title">Enforce APK Package Verifier</string>
+    <string name="dp_pkg_verifier_desc">Ensures Android verifies sideloaded and ADB-installed APKs before execution.</string>
+    <string name="dp_lockscreen_privacy_title">Hide Sensitive Lockscreen Notifications</string>
+    <string name="dp_lockscreen_privacy_desc">Prevents OTPs, private messages, and alert previews from showing while the device is locked.</string>
+    <string name="dp_suite_links_title">Dedicated Security Modules</string>
+
+    <!-- Expanded Power Tools -->
+    <string name="power_tools_section_advanced">Advanced Shizuku Utilities</string>
+    <string name="power_tools_section_advanced_desc">Manage App Standby buckets, inspect live processes, view battery telemetry, and edit system settings.</string>
+    <string name="power_tools_btn_standby">Standby Buckets</string>
+    <string name="power_tools_btn_processes">Running Processes</string>
+    <string name="power_tools_btn_battery_doze">Battery Doze</string>
+    <string name="power_tools_btn_settings_editor">Settings Editor</string>
+
+    <!-- Protection Settings -->
+    <string name="settings_protection">Protection Vault</string>
+    <string name="settings_auto_sync_threat_lists">Auto-sync threat-intel repositories</string>
+    <string name="settings_auto_sync_threat_lists_summary">Automatically download all 15 active TrackerControl, Exodus, OISD, AdGuard, HaGeZi, ThreatFox, and OpenPhish feeds</string>
+    <string name="settings_live_monitor_interval">Live monitor refresh interval</string>
+    <string name="settings_auto_block_malware">Auto-block malware hosts</string>
+    <string name="settings_auto_block_malware_summary">Automatically firewall any app caught contacting live Malware, Stalkerware, or C2 domains in Live Monitor</string>
+    <string name="settings_debloater_hardened">Hardened Canta debloat mode</string>
+    <string name="settings_debloater_hardened_summary">Force-stop, strip AppOps, block networking, and clear app data before uninstalling or freezing bloatware</string>
+    <string name="settings_hardware_vault">Hardware AES-256-GCM encryption vault</string>
+    <string name="settings_hardware_vault_summary">Use StrongBox HSM / TEE Keystore AEAD encryption for policy backups</string>
+    <string name="settings_vault_backup">Encrypt Policy Backup (AES-256-GCM)</string>
+    <string name="settings_vault_backup_summary">Save encrypted Firewall, Tracker Shield, and Protection rules into hardware-backed vault</string>
+    <string name="settings_vault_restore">Restore Vault Backup</string>
+    <string name="settings_vault_restore_summary">Authenticate and restore your last AES-256-GCM encrypted policy snapshot</string>
+
+    <!-- Self-Healing & Privileges Settings -->
+    <string name="settings_cat_health_privileges">System Health</string>
+    <string name="settings_auto_heal_enabled">Background self-healing monitor</string>
+    <string name="settings_auto_heal_enabled_summary">Periodically audits all 8 Shizuku+ modules and auto-repairs drifted rules, stale feeds, and cache bloat</string>
+    <string name="settings_auto_heal_interval">Self-healing check interval</string>
+    <string name="settings_auto_max_privileges">Auto max-out privileges on connect</string>
+    <string name="settings_auto_max_privileges_summary">Automatically grant protected permissions, Doze exemption, and disable Phantom Process Killer when Shizuku starts</string>
+    <string name="settings_open_health_monitor">Open Health Monitor</string>
+    <string name="settings_open_health_monitor_summary">Inspect live health score, memory telemetry, AES-256-GCM vault status, and run manual repairs</string>
+    <string name="settings_max_privileges_now">Max Out Privileges Now</string>
+    <string name="settings_max_privileges_now_summary">Grant all shell permissions, unlock AppOps, exempt Doze, and disable Phantom Process Killer immediately</string>
+
+    <!-- Terminal Settings -->
+    <string name="settings_cat_terminal">Terminal</string>
+    <string name="settings_terminal_extra_keys">Show control extra keys grid</string>
+    <string name="settings_terminal_extra_keys_summary">Display the 2-row flat control and arrow key bar above the keyboard</string>
+    <string name="settings_terminal_haptic">Extra keys haptic feedback</string>
+    <string name="settings_terminal_haptic_summary">Subtle vibration click when tapping terminal extra keys</string>
+    <string name="settings_terminal_scrollback">Terminal scrollback buffer</string>
+
+    <!-- Charcoal & Dark Pastel Theme Settings -->
+    <string name="settings_accent_palette">Dark pastel accent color</string>
+    <string name="settings_charcoal_surface">Charcoal dark aesthetic</string>
+    <string name="settings_charcoal_surface_summary">Preserve deep charcoal (#121316) surfaces across all dark pastel accent themes</string>
+
+    <!-- Hardened Canta Debloater Menu -->
+    <string name="debloater_sync_uad">Sync UAD-ng Canta DB</string>
+    <string name="debloater_backup_preset">Encrypt Preset (AES-256)</string>
+    <string name="debloater_restore_preset">Restore Encrypted Preset</string>
+
+    <!-- New Interactive Home Cards -->
+    <string name="home_health_title">Health Monitor</string>
+    <string name="home_health_desc">Audits all 8 modules, memory health, and hardware AES-256-GCM vault</string>
+    <string name="home_health_score_desc">%1$d%% Healthy · %2$d/%3$d modules OK · Tap for full diagnostics</string>
+    <string name="home_privilege_booster_title">Privilege Booster</string>
+    <string name="home_privilege_booster_desc">Unlock max shell/root permissions, AppOps, Doze, unlimited phantom processes</string>
+    <string name="home_perf_title">System Performance</string>
+    <string name="home_perf_desc">Tune system animation speed or trim app caches instantly</string>
+    <string name="home_perf_anim_label">System Animation Speed</string>
+    <string name="home_tb_desc_dynamic">%1$d active rules across %2$d live feeds · TrackerControl monitor</string>
+    <string name="home_protection_active_desc">Telemetry Shield active · Tap for full hardening controls</string>
+    <string name="home_btn_max_privileges">Max Out Privileges</string>
+    <string name="home_btn_privileges_maxed">Privileges Maxed ✓</string>
+    <string name="home_btn_sync_feeds">Sync 28 Feeds</string>
+    <string name="home_btn_syncing">Syncing…</string>
+    <string name="home_btn_run_check">Run Check</string>
+    <string name="home_btn_auto_fix">Auto-Fix</string>
+    <string name="home_btn_trim_cache">Trim Cache</string>
+    <string name="home_btn_working">Working…</string>
+
+    <!-- New Shizuku-Native Modules -->
+    <string name="home_freezer_title">App Freezer</string>
+    <string name="home_freezer_desc">Soft-suspend or deep-freeze background apps (Hail / IceBox style) via Shizuku</string>
+    <string name="home_freezer_managed_desc">%1$d managed apps ready for 1-tap hibernation · Tap to configure freeze list</string>
+    <string name="home_btn_hibernate_now">Hibernate Now</string>
+
+    <string name="home_appops_title">AppOps Privacy Manager</string>
+    <string name="home_appops_desc">Control clipboard, background run, wake lock, camera, mic, and location AppOps per app</string>
+
+    <string name="home_apk_toolkit_title">APK Toolkit</string>
+    <string name="home_apk_toolkit_desc">Install APKs silently with Shizuku (downgrade / auto-grant) or extract installed APKs</string>
+
+    <!-- Advanced Functioning Settings: System Tweaks (Shizuku) -->
+    <string name="settings_cat_system_tweaks">System Tweaks</string>
+    <string name="settings_phantom_killer_disabled">Disable Phantom Process Killer</string>
+    <string name="settings_phantom_killer_disabled_summary">Prevent Android 12+ from killing rish, shell sessions, and background child processes</string>
+    <string name="settings_system_animation_scale">System animation speed</string>
+    <string name="settings_quick_private_dns">Private DNS (DoT) profile</string>
+    <string name="settings_peak_refresh_rate_lock">Lock peak display refresh rate</string>
+    <string name="settings_peak_refresh_rate_lock_summary">Force minimum refresh rate to display peak Hz (or turn off for dynamic adaptive Hz)</string>
+    <string name="settings_doze_exempt_now">Apply Doze Exemption</string>
+    <string name="settings_doze_exempt_now_summary">Whitelist Shizuku+ in DeviceIdle and promote standby bucket to ACTIVE via Shizuku</string>
+
+    <!-- Advanced Functioning Settings: Runtime & Automation -->
+    <string name="settings_shell_timeout">Shizuku shell command timeout</string>
+    <string name="settings_auto_hibernate_on_connect">Auto-hibernate frozen apps on connect</string>
+    <string name="settings_auto_hibernate_on_connect_summary">Automatically suspend and force-stop your managed Freezer list whenever Shizuku connects</string>
+    <string name="settings_apk_install_auto_grant">Auto-grant runtime permissions on APK install</string>
+    <string name="settings_apk_install_auto_grant_summary">Pass -g when installing APKs silently via APK Toolkit</string>
+    <string name="settings_export_diagnostics">Export Shizuku+ Diagnostics Bundle</string>
+    <string name="settings_export_diagnostics_summary">Save live Health score, privileges, firewall rules, and recent logs to Downloads</string>
+    <string name="settings_reset_tweaks">Reset System Tweaks to Safe Defaults</string>
+    <string name="settings_reset_tweaks_summary">Restore 1.0× animations, Automatic DNS, adaptive refresh rate, clear proxy, and unfreeze apps</string>
+
+    <!-- Terminal Title -->
+    <string name="terminal_title">Terminal</string>
+
+    <!-- 5 New Shizuku Modules -->
+    <string name="home_activity_monitor_title">Activity Monitor</string>
+    <string name="home_activity_monitor_desc">Live monitor showing foreground apps, background services, active wakelocks, CPU, RAM</string>
+    <string name="home_live_log_title">Live Diagnostics</string>
+    <string name="home_live_log_desc">Real-time logcat of Shizuku+, module events, Shizuku daemon, system errors</string>
+    <string name="home_feature_flags_title">Hidden Feature Flags</string>
+    <string name="home_feature_flags_desc">Auto-hunt suppressed hidden flags across device_config, OEM XMLs, props, settings</string>
+    <string name="home_hidden_pages_title">Hidden Pages</string>
+    <string name="home_hidden_pages_desc">Auto-discover live device dial codes, hidden OEM engineering screens, restricted activities</string>
+    <string name="home_secret_lab_title">Shizuku+ Secret Lab</string>
+    <string name="home_secret_lab_desc">Display DPI tuner, Status Bar icon cloaker, ART AOT compiler, Freeform, Doze sandbox</string>
+
+    <!-- Privacy, Universal Device Info and Privileged Shell Menu -->
+    <string name="home_antifeatures_title">Privacy</string>
+    <string name="home_antifeatures_desc">Hardware mic/cam kill-switches, AdServices block, OEM telemetry, content capture, auto-revoke</string>
+    <string name="home_device_info_title">Device Info</string>
+    <string name="home_device_info_desc">Universal OEM ROM, SoC/CPU clocks, GPU, thermals, Widevine DRM, StrongBox, radio, partitions</string>
+    <string name="terminal_menu_scripts">Scripts Manager (~/scripts)</string>
+    <string name="terminal_menu_shell_tools" translatable="false">Shizuku+ CLI Tools (shz-*)</string>
+    <string name="terminal_menu_wakelock">Acquire WakeLock</string>
+
+    <!-- Settings (Non-Repetitive & Unified) -->
+    <string name="settings_activity_monitor_interval">Activity Monitor poll interval</string>
+    <string name="settings_live_log_max_lines">Live Diagnostics buffer size</string>
+    <string name="settings_firewall_auto_block_new">Auto-block newly installed apps</string>
+    <string name="settings_firewall_auto_block_new_summary">Automatically add newly installed user apps to the Native Firewall blocklist on sync</string>
+    <string name="settings_battery_temp_warn">Battery thermal warning threshold</string>
+    <string name="settings_reset_all_overrides">Reset All Shizuku+ System Overrides</string>
+    <string name="settings_reset_all_overrides_summary">Restore stock animations, DNS, refresh rate, Secret Lab tweaks, DPI, Doze, unfreeze apps</string>
+
+    <!-- Home Category: Monitoring -->
+    <string name="home_cat_monitoring">Monitoring</string>
+
+    <!-- Upgraded Native Firewall -->
+    <string name="firewall_presets_btn">Presets</string>
+    <string name="firewall_filter_live_sockets">Live Sockets</string>
+
+    <!-- Battery Monitor -->
+    <string name="bat_title">Battery Monitor</string>
+    <string name="bat_subtitle">Live hardware telemetry, mAh drainers, WakeLocks, Doze</string>
+    <string name="home_bat_desc">Live voltage, mA/W draw, cycles, per-app mAh drain, WakeLocks, Doze controls</string>
+    <string name="bat_saver_label">System Battery Saver (low_power)</string>
+    <string name="bat_btn_force_doze">Force Deep Doze</string>
+    <string name="bat_btn_reset_stats">Reset Battery Stats</string>
+    <string name="bat_tab_drainers">Top Drainers</string>
+    <string name="bat_tab_wakelocks">WakeLocks</string>
+    <string name="bat_tab_doze_whitelist">Doze Whitelist</string>
+
+    <!-- Auto-Start Manager -->
+    <string name="as_title">Auto-Start Manager</string>
+    <string name="as_subtitle">Disable BOOT_COMPLETED receivers or cancel JobScheduler jobs</string>
+    <string name="home_as_desc">Inspect and block per-app BOOT_COMPLETED receivers or cancel background JobScheduler jobs</string>
+    <string name="as_search_hint">Search app, receiver class, or package…</string>
+    <string name="as_tab_user_boot">User Boot</string>
+    <string name="as_tab_all_boot">All Boot</string>
+    <string name="as_tab_disabled">Disabled</string>
+    <string name="as_tab_jobs">Scheduled Jobs</string>
+
+    <!-- Notification Control -->
+    <string name="nc_title">Notification Control</string>
+    <string name="nc_subtitle">Inspect live notifications, control DND, audit listeners</string>
+    <string name="home_nc_desc">Inspect live notifications, 1-tap DND modes, mute noisy apps, revoke listeners</string>
+    <string name="nc_dnd_header">Do Not Disturb Mode (cmd notification set_dnd)</string>
+    <string name="nc_dnd_off">Off</string>
+    <string name="nc_dnd_priority">Priority</string>
+    <string name="nc_dnd_alarms">Alarms</string>
+    <string name="nc_dnd_silence">Silence</string>
+    <string name="nc_tab_active">Active Notifications</string>
+    <string name="nc_tab_listeners">Notification Listeners</string>
+
+    <!-- Storage Analyzer -->
+    <string name="st_title">Storage Analyzer</string>
+    <string name="st_subtitle">Per-app diskstats, cache trimmer, orphaned folder cleaner</string>
+    <string name="home_st_desc">Inspect per-app APK/data/cache sizes, trim caches, delete orphaned uninstalled app folders</string>
+    <string name="st_btn_trim_all">Trim All Caches</string>
+    <string name="st_btn_clean_orphans">Clean Orphans</string>
+    <string name="st_tab_caches">Largest Caches</string>
+    <string name="st_tab_largest">Largest Apps</string>
+    <string name="st_tab_orphans">Orphaned Folders</string>
+
+    <!-- Cache Translator & Script Automation -->
+    <string name="home_cache_translator_title">Cache Translator</string>
+    <string name="home_cache_translator_desc">Scan and decode binary ABX XML, Protobuf, SQLite, HTTP cache, Gzip, JSON, hex</string>
+    <string name="home_script_automation_title">Script Automation</string>
+    <string name="home_script_automation_desc">Curated Shizuku presets, custom shell triggers, import .sh or .json scripts</string>
+
+    <!-- New Shizuku Settings -->
+    <string name="settings_run_connect_automations">Run connect script automations</string>
+    <string name="settings_run_connect_automations_summary">Execute enabled Script Automation rules marked On Shizuku Connect automatically</string>
+    <string name="settings_shell_auto_bootstrap" translatable="false">Auto-bootstrap privileged CLI workspace</string>
+    <string name="settings_shell_auto_bootstrap_summary" translatable="false">Ensure sudo, shz-* shims, ~/scripts, and .bashrc exist when opening Terminal</string>
+    <string name="settings_su_bridge" translatable="false">Enable su binary bridge</string>
+    <string name="settings_su_bridge_summary" translatable="false">Expose su and sudo bridges inside Terminal and /data/local/tmp</string>
+    <string name="settings_adb_never_revoke_auth">Never expire ADB authorizations</string>
+    <string name="settings_adb_never_revoke_auth_summary">Set adb_allowed_connection_time = 0 via Shizuku so pairing keys do not expire after 7 days</string>
+    <string name="settings_hidden_api_policy_unlocked">Unlock hidden Android APIs</string>
+    <string name="settings_hidden_api_policy_unlocked_summary">Set hidden_api_policy = 1 globally via Shizuku for deep system diagnostics</string>
+    <string name="settings_monitor_include_kernel_threads">Include kernel threads in Process Audit</string>
+    <string name="settings_monitor_include_kernel_threads_summary">Show kernel threads and kworkers by default inside Activity Monitor</string>
+    <string name="settings_auto_harden_privacy_on_connect" translatable="false">Auto-harden privacy shields on connect</string>
+    <string name="settings_auto_harden_privacy_on_connect_summary" translatable="false">Automatically apply software privacy shields whenever Shizuku connects</string>
+    <string name="settings_automation_notifications" translatable="false">Notify after scheduled automations</string>
+    <string name="settings_automation_notifications_summary" translatable="false">Post a summary notification when background Script Automations run</string>
+    <string name="settings_terminal_persist_history" translatable="false">Persist shell command history</string>
+    <string name="settings_terminal_persist_history_summary" translatable="false">Save interactive Terminal history across sessions in ~/.mksh_history</string>
+    <string name="settings_terminal_wakelock_auto" translatable="false">Auto-acquire WakeLock in Terminal</string>
+    <string name="settings_terminal_wakelock_auto_summary" translatable="false">Keep CPU awake while Terminal is open to prevent background stalls</string>
+    <string name="settings_rebuild_shell_toolkit" translatable="false">Rebuild Terminal CLI tools and Binder bridge</string>
+    <string name="settings_rebuild_shell_toolkit_summary" translatable="false">Force re-install of shz-* tools, sudo, su bridge, and Java Binder helpers</string>
+    <string name="settings_content_capture_disabled" translatable="false">Block screen content capture and assist scraping</string>
+    <string name="settings_content_capture_disabled_summary" translatable="false">Disable OS content capture indexing, assist structure, and screenshot scraping via Shizuku</string>
+    <string name="settings_captive_portal_silenced" translatable="false">Silence captive portal HTTP probes</string>
+    <string name="settings_captive_portal_silenced_summary" translatable="false">Set captive_portal_mode = 0 so background connectivity checks are suppressed</string>
+    <string name="settings_shizuku_priority_boost" translatable="false">Maximize Shizuku+ priority &amp; daemon protection</string>
+    <string name="settings_shizuku_priority_boost_summary" translatable="false">Pin Shizuku+ to active bucket, NetPolicy whitelist, SYSTEM_EXEMPT AppOps, and LMK/renice on Root</string>
+    <string name="settings_low_power_standby_exempt" translatable="false">Exempt Shizuku+ from Low-Power Standby</string>
+    <string name="settings_low_power_standby_exempt_summary" translatable="false">Whitelist Shizuku+ &amp; ADB shell from Doze idle &amp; Low-Power Standby stalls</string>
+    <string name="settings_max_shizuku_priority_now" translatable="false">Optimize Shizuku+ Priority &amp; Inspect Proof</string>
+    <string name="settings_max_shizuku_priority_now_summary" translatable="false">Apply daemon priority escalation immediately and view PID, oom_score_adj, nice, and whitelists</string>
+    <string name="settings_force_allow_split_resizable" translatable="false">Force multi-window &amp; freeform resizability</string>
+    <string name="settings_force_allow_split_resizable_summary" translatable="false">Allow split-screen and freeform resizing on apps that explicitly block multi-window</string>
+    <string name="settings_screen_off_timeout" translatable="false">Display sleep timeout override</string>
+    <string name="settings_enhanced_doze_aggressive" translatable="false">Aggressive Doze sensor &amp; idle tuning</string>
+    <string name="settings_enhanced_doze_aggressive_summary" translatable="false">Shorten OS light/deep Doze entry delays to curb background wakelock drain</string>
+
+    <!-- 2 Shizuku Infrastructure + 3 App-Completing Modules -->
+    <string name="home_ipc_inspector_title" translatable="false">Binder Inspector</string>
+    <string name="home_ipc_inspector_desc" translatable="false">Inspect 500+ live Binder services, AIDL interfaces, and audit Shizuku+ client grants</string>
+    <string name="home_shizuku_bridge_title" translatable="false">Shizuku+ Bridge</string>
+    <string name="home_shizuku_bridge_desc" translatable="false">Harden daemon keepalive, back up client grants JSON, and copy external shell relays</string>
+    <string name="home_input_control_title" translatable="false">Input Controller</string>
+    <string name="home_input_control_desc" translatable="false">Orientation lock, refresh rate cap, screen timeout, virtual remote keys, text/tap injection</string>
+    <string name="home_kernel_inspector_title" translatable="false">Kernel Inspector</string>
+    <string name="home_kernel_inspector_desc" translatable="false">Live PSI stalls, VM page faults, slab caches, dmesg faults, OOM killer scores, and USB gadget roles</string>
+    <string name="home_policy_inspector_title" translatable="false">Policy Inspector</string>
+    <string name="home_policy_inspector_desc" translatable="false">Audit Device Admins, UserManager restrictions, verified boot, SELinux posture, and configure OS &amp; per-app policies</string>
+
+    <!-- Settings Sliders & Display Scaling -->
+    <string name="settings_font_scale_slider" translatable="false">System font scale</string>
+    <string name="settings_font_scale_slider_summary" translatable="false">Adjust global UI text scaling factor from 0.80× to 1.40× via Shizuku</string>
+    <string name="settings_display_dpi_slider" translatable="false">Display density override (DPI)</string>
+    <string name="settings_display_dpi_slider_summary" translatable="false">Live wm density scaling (lower = larger workspace, ideal for Fold inner displays)</string>
+    <string name="settings_display_dpi_reset" translatable="false">Reset display density to physical stock</string>
+    <string name="settings_display_dpi_reset_summary" translatable="false">Restore factory physical DPI via wm density reset</string>
+
+    <!-- Authority Module -->
+    <string name="home_authority_title" translatable="false">Authority</string>
+    <string name="home_authority_desc" translatable="false">Assess permissions, capabilities, Device Policy, SELinux tier, what Shizuku+ can and cannot do, and escalation paths</string>
+
+    <!-- Quick Settings Tiles (Single clean names) -->
+    <string name="qs_tile_shizuku" translatable="false">Shizuku+</string>
+    <string name="qs_tile_automations" translatable="false">Automations</string>
+    <string name="qs_tile_firewall" translatable="false">Firewall</string>
+    <string name="qs_tile_privacy" translatable="false">Privacy</string>
+    <string name="qs_tile_dns" translatable="false">DNS</string>
+    <string name="qs_tile_freezer" translatable="false">Freezer</string>
+    <string name="qs_tile_escalate" translatable="false">Authority</string>
+    <string name="qs_tile_watchdog" translatable="false">Watchdog</string>
+
+    <!-- Home Interactive Card Controls -->
+    <string name="home_btn_escalate" translatable="false">Escalate</string>
+    <string name="home_btn_boost_priority" translatable="false">Priority Boost</string>
+    <string name="home_btn_harden_privacy" translatable="false">Harden</string>
+    <string name="home_btn_dns_preset" translatable="false">DNS Preset</string>
+    <string name="home_btn_quick_run" translatable="false">Quick Run</string>
+    <string name="home_btn_monitor" translatable="false">Monitor</string>
+    <string name="home_btn_add_tiles" translatable="false">Quick Tiles</string>
+    <string name="home_btn_quick_scan" translatable="false">Quick Scan</string>
+    <string name="home_btn_harden_policy" translatable="false">Harden Policy</string>
+    <string name="home_btn_trim_ram" translatable="false">Trim RAM</string>
+    <string name="home_btn_reset_lab" translatable="false">Reset Lab</string>
+    <string name="home_slider_anim_speed" translatable="false">UI Animation Speed</string>
+
+    <!-- New User-Approved Modules (Single Clean Names) -->
+    <string name="home_file_vault_title" translatable="false">Filesystem Map</string>
+    <string name="home_file_vault_desc" translatable="false">Explore every available Android directory (/, /system, /vendor, /apex, /proc, /sys, /dev, /Android/data), mount table, SELinux labels &amp; deep file finder</string>
+    <string name="home_intent_sniffer_title" translatable="false">Intent Sniffer</string>
+    <string name="home_intent_sniffer_desc" translatable="false">Capture live Activities, Broadcasts, Services, strip URL tracking params, and dispatch custom Intents</string>
+    <string name="home_sensor_lab_title" translatable="false">Sensor Lab</string>
+    <string name="home_sensor_lab_desc" translatable="false">Inspect Sensor HAL listeners, wakeup alarm storms, thermal zones, and live USB-PD rail power telemetry</string>
+
+    <!-- Unique App Settings -->
+    <string name="settings_authority_boot_scan_title" translatable="false">Authority Live Scan on Boot</string>
+    <string name="settings_authority_boot_scan_summary" translatable="false">Restart the live Authority radar gauge scan automatically on every app boot</string>
+    <string name="settings_auto_trim_ram_title" translatable="false">Auto-Trim Caches on Connect</string>
+    <string name="settings_auto_trim_ram_summary" translatable="false">Automatically reclaim system caches and idle RAM whenever Shizuku connects</string>
+    <string name="settings_monochrome_focus_title" translatable="false">Monochrome Focus Mode</string>
+    <string name="settings_monochrome_focus_summary" translatable="false">Toggle OS-wide grayscale display daltonizer for distraction-free focus</string>
+    <string name="settings_demo_mode_bar_title" translatable="false">Clean Screenshot Demo Mode</string>
+    <string name="settings_demo_mode_bar_summary" translatable="false">Spoof status bar to 12:00, 100% battery &amp; full signal for clean screenshots</string>
+    <string name="settings_keep_screen_on_title" translatable="false">Keep Screen Awake in Shizuku+</string>
+    <string name="settings_keep_screen_on_summary" translatable="false">Prevent display sleep while viewing live monitors, terminal, or diagnostics</string>
+    <string name="settings_manage_quick_tiles_title" translatable="false">Manage Quick Settings Tiles</string>
+    <string name="settings_manage_quick_tiles_summary" translatable="false">Pin Shizuku+, Automations, Firewall, Privacy, DNS, Freezer, Authority &amp; Watchdog tiles to your shade</string>
+
+    <!-- 6 New Zero-Overlap Shizuku+ Modules (Single Clean Names) -->
+    <string name="home_cert_inspector_title" translatable="false">Cert Inspector</string>
+    <string name="home_cert_inspector_desc" translatable="false">Audit Root CA trust stores, StrongBox Keystore &amp; MITM risks, plus full X.509 v3 Certificate Creator &amp; Chain Signing Suite</string>
+    <string name="home_cert_lab_title" translatable="false">Cert Lab</string>
+    <string name="home_cert_lab_desc" translatable="false">Use your created CAs &amp; certificates across 6 dedicated tabs: CA/CSR/CRL, Local TLS/HTTPS Lab, mTLS/VPN, Code Signing, S/MIME &amp; OCSP/TSA</string>
+    <string name="home_service_watchdog_title" translatable="false">Service Watchdog</string>
+    <string name="home_service_watchdog_desc" translatable="false">Audit and disable high-privilege Accessibility services, Notification Listeners, Autofill engines, IMEs &amp; Assistants</string>
+    <string name="home_crash_forensics_title" translatable="false">Crash Forensics</string>
+    <string name="home_crash_forensics_desc" translatable="false">Read persistent hidden DropBox crash logs, ANRs, native tombstones, and system WTF traces across all apps</string>
+    <string name="home_radio_lab_title" translatable="false">Radio Lab</string>
+    <string name="home_radio_lab_desc" translatable="false">Deep RF spectrum extractor: Wi-Fi 6E/7 + hidden SSIDs, Cellular towers &amp; frequencies, Bluetooth/BLE peers, NFC, UWB, GNSS satellites &amp; hardware capabilities</string>
+    <string name="home_ghost_sweeper_title" translatable="false">Ghost Sweeper</string>
+    <string name="home_ghost_sweeper_desc" translatable="false">Detect uninstalled kept-data ghost packages, orphaned Android/data &amp; OBB directories, and hibernated leftovers</string>
+    <string name="home_overlay_studio_title" translatable="false">Overlay Studio</string>
+    <string name="home_overlay_studio_desc" translatable="false">Inject custom Material You hex color seeds live and manage system RRO theme overlays without root</string>
+
+    <!-- Home Inline Buttons for New Modules -->
+    <string name="home_btn_check_mitm" translatable="false">Check MITM</string>
+    <string name="home_btn_audit_hooks" translatable="false">Audit Hooks</string>
+    <string name="home_btn_sweep_scan" translatable="false">Scan Ghosts</string>
+    <string name="home_btn_reset_theme" translatable="false">Reset Theme</string>
+    <string name="home_system_score_title" translatable="false">System Score</string>
+    <string name="home_system_score_desc" translatable="false">One-tap 7-domain security &amp; posture score with sanitized Markdown/JSON report export</string>
+    <string name="home_btn_scan_score" translatable="false">Scan Score</string>
+    <string name="home_btn_copy_report" translatable="false">Copy Report</string>
 
 </resources>

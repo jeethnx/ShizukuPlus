@@ -19,6 +19,7 @@
         app:layout_constraintEnd_toEndOf="parent">
 
         <LinearLayout
+            android:id="@+id/stealthContentRoot"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:paddingHorizontal="@dimen/margin_horizontal"
@@ -27,157 +28,359 @@
             android:showDividers="middle"
             android:divider="@drawable/spacing_card_vertical">
 
+            <!-- Collapsible WARNING Card (centered icon when collapsed; reveals both warning cards when expanded) -->
             <com.google.android.material.card.MaterialCardView
-                style="@style/DialogCard"
-                android:id="@+id/compatibilityCard"
-                app:cardBackgroundColor="?colorErrorContainer">
-
-                <ImageView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="-8dp"
-                    android:layout_marginTop="4dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_warning_24"
-                    android:tint="?colorOnErrorContainer"
-                    android:tintMode="src_in" />
+                android:id="@+id/warningCollapsibleCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clickable="true"
+                android:focusable="true"
+                app:cardBackgroundColor="?colorErrorContainer"
+                app:cardCornerRadius="20dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="36dp"
                     android:orientation="vertical">
 
-                    <TextView
-                        style="@style/TerminalTutorialText"
+                    <FrameLayout
+                        android:id="@+id/warningHeaderBar"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/stealth_warning_compatibility"
-                        android:textAppearance="?textAppearanceBodyMedium"
-                        android:textColor="?colorOnErrorContainer"
-                        android:textStyle="bold" />
+                        android:minHeight="62dp"
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="14dp">
 
-                    <TextView
-                        style="@style/TerminalTutorialText"
+                        <ImageView
+                            android:id="@+id/warningCenterIcon"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@string/stealth_warning_detection"
+                            android:src="@drawable/ic_warning_24"
+                            app:tint="?colorOnErrorContainer" />
+                    </FrameLayout>
+
+                    <LinearLayout
+                        android:id="@+id/warningExpandedContent"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="16dp"
-                        android:text="@string/stealth_warning_compatibility_2"
-                        android:textAppearance="?textAppearanceBodyMedium"
-                        android:textColor="?colorOnErrorContainer" />
+                        android:orientation="vertical"
+                        android:paddingHorizontal="12dp"
+                        android:paddingBottom="14dp"
+                        android:visibility="gone">
 
-                    <TextView
-                        style="@style/TerminalTutorialText"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="16dp"
-                        android:text="@string/stealth_warning_compatibility_3"
-                        android:textAppearance="?textAppearanceBodyMedium"
-                        android:textColor="?colorOnErrorContainer" />
+                        <com.google.android.material.card.MaterialCardView
+                            android:id="@+id/compatibilityCard"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginBottom="10dp"
+                            android:clickable="true"
+                            android:focusable="true"
+                            app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+                            app:cardCornerRadius="16dp"
+                            app:cardElevation="0dp"
+                            app:strokeWidth="0dp">
 
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="horizontal"
+                                android:padding="14dp">
+
+                                <ImageView
+                                    android:layout_width="22dp"
+                                    android:layout_height="22dp"
+                                    android:layout_marginTop="2dp"
+                                    android:importantForAccessibility="no"
+                                    android:src="@drawable/ic_warning_24"
+                                    app:tint="?colorError" />
+
+                                <LinearLayout
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="12dp"
+                                    android:layout_weight="1"
+                                    android:orientation="vertical">
+
+                                    <TextView
+                                        style="@style/TerminalTutorialText"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:text="@string/stealth_warning_compatibility"
+                                        android:textAppearance="?textAppearanceBodyMedium"
+                                        android:textColor="?android:attr/textColorPrimary"
+                                        android:textStyle="bold" />
+
+                                    <TextView
+                                        style="@style/TerminalTutorialText"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="10dp"
+                                        android:text="@string/stealth_warning_compatibility_2"
+                                        android:textAppearance="?textAppearanceBodyMedium"
+                                        android:textColor="?android:attr/textColorSecondary" />
+
+                                    <TextView
+                                        style="@style/TerminalTutorialText"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="10dp"
+                                        android:text="@string/stealth_warning_compatibility_3"
+                                        android:textAppearance="?textAppearanceBodyMedium"
+                                        android:textColor="?android:attr/textColorSecondary" />
+                                </LinearLayout>
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+
+                        <com.google.android.material.card.MaterialCardView
+                            android:id="@+id/detectionWarningCard"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+                            app:cardCornerRadius="16dp"
+                            app:cardElevation="0dp"
+                            app:strokeWidth="0dp">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="horizontal"
+                                android:padding="14dp">
+
+                                <ImageView
+                                    android:layout_width="22dp"
+                                    android:layout_height="22dp"
+                                    android:layout_marginTop="2dp"
+                                    android:importantForAccessibility="no"
+                                    android:src="@drawable/ic_warning_24"
+                                    app:tint="?colorError" />
+
+                                <TextView
+                                    style="@style/TerminalTutorialText"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="12dp"
+                                    android:layout_weight="1"
+                                    android:text="@string/stealth_warning_detection"
+                                    android:textAppearance="?textAppearanceBodyMedium"
+                                    android:textColor="?android:attr/textColorPrimary"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+                    </LinearLayout>
                 </LinearLayout>
-
             </com.google.android.material.card.MaterialCardView>
 
+            <!-- Collapsible HELP (?) Card (centered ? icon when collapsed; reveals both help cards when expanded) -->
             <com.google.android.material.card.MaterialCardView
-                style="@style/DialogCard"
-                app:cardBackgroundColor="?colorErrorContainer">
-
-                <ImageView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="-8dp"
-                    android:layout_marginTop="4dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_warning_24"
-                    android:tint="?colorOnErrorContainer"
-                    android:tintMode="src_in" />
-
-                <TextView
-                    style="@style/TerminalTutorialText"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="36dp"
-                    android:duplicateParentState="true"
-                    android:text="@string/stealth_warning_detection"
-                    android:textAppearance="?textAppearanceBodyMedium"
-                    android:textColor="?colorOnErrorContainer"
-                    android:textStyle="bold" />
-
-            </com.google.android.material.card.MaterialCardView>
-
-            <com.google.android.material.card.MaterialCardView
-                style="@style/DialogCard">
-
-                <ImageView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="-8dp"
-                    android:layout_marginTop="4dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_help_outline_24dp"
-                    android:tint="?colorOnSecondaryContainer"
-                    android:tintMode="src_in" />
+                android:id="@+id/helpCollapsibleCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clickable="true"
+                android:focusable="true"
+                app:cardBackgroundColor="?colorSecondaryContainer"
+                app:cardCornerRadius="20dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="36dp"
                     android:orientation="vertical">
 
-                    <TextView
-                        style="@style/TerminalTutorialText"
+                    <FrameLayout
+                        android:id="@+id/helpHeaderBar"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/stealth_info_reconfigure"
-                        android:textAppearance="?textAppearanceBodyMedium"
-                        android:textColor="?colorOnSecondaryContainer"
-                        android:textStyle="bold" />
+                        android:minHeight="62dp"
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="14dp">
 
-                    <TextView
-                        style="@style/TerminalTutorialText"
+                        <ImageView
+                            android:id="@+id/helpCenterIcon"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@string/stealth_info_reconfigure"
+                            android:src="@drawable/ic_help_outline_24dp"
+                            app:tint="?colorOnSecondaryContainer" />
+                    </FrameLayout>
+
+                    <LinearLayout
+                        android:id="@+id/helpExpandedContent"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="16dp"
-                        android:text="@string/stealth_info_rish"
-                        android:textAppearance="?textAppearanceBodyMedium"
-                        android:textColor="?colorOnSecondaryContainer" />
+                        android:orientation="vertical"
+                        android:paddingHorizontal="12dp"
+                        android:paddingBottom="14dp"
+                        android:visibility="gone">
 
-                    <TextView
-                        style="@style/TerminalTutorialText"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="16dp"
-                        android:text="@string/stealth_info_intents"
-                        android:textAppearance="?textAppearanceBodyMedium"
-                        android:textColor="?colorOnSecondaryContainer" />
+                        <com.google.android.material.card.MaterialCardView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginBottom="10dp"
+                            app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+                            app:cardCornerRadius="16dp"
+                            app:cardElevation="0dp"
+                            app:strokeWidth="0dp">
 
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="horizontal"
+                                android:padding="14dp">
+
+                                <ImageView
+                                    android:layout_width="22dp"
+                                    android:layout_height="22dp"
+                                    android:layout_marginTop="2dp"
+                                    android:importantForAccessibility="no"
+                                    android:src="@drawable/ic_help_outline_24dp"
+                                    app:tint="?colorPrimary" />
+
+                                <LinearLayout
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="12dp"
+                                    android:layout_weight="1"
+                                    android:orientation="vertical">
+
+                                    <TextView
+                                        style="@style/TerminalTutorialText"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:text="@string/stealth_info_reconfigure"
+                                        android:textAppearance="?textAppearanceBodyMedium"
+                                        android:textColor="?android:attr/textColorPrimary"
+                                        android:textStyle="bold" />
+
+                                    <TextView
+                                        style="@style/TerminalTutorialText"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="10dp"
+                                        android:text="@string/stealth_info_rish"
+                                        android:textAppearance="?textAppearanceBodyMedium"
+                                        android:textColor="?android:attr/textColorSecondary" />
+
+                                    <TextView
+                                        style="@style/TerminalTutorialText"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="10dp"
+                                        android:text="@string/stealth_info_intents"
+                                        android:textAppearance="?textAppearanceBodyMedium"
+                                        android:textColor="?android:attr/textColorSecondary" />
+                                </LinearLayout>
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+
+                        <com.google.android.material.card.MaterialCardView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+                            app:cardCornerRadius="16dp"
+                            app:cardElevation="0dp"
+                            app:strokeWidth="0dp">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="horizontal"
+                                android:padding="14dp">
+
+                                <ImageView
+                                    android:layout_width="22dp"
+                                    android:layout_height="22dp"
+                                    android:layout_marginTop="2dp"
+                                    android:importantForAccessibility="no"
+                                    android:src="@drawable/ic_help_outline_24dp"
+                                    app:tint="?colorPrimary" />
+
+                                <TextView
+                                    style="@style/TerminalTutorialText"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="12dp"
+                                    android:layout_weight="1"
+                                    android:text="@string/stealth_info_update"
+                                    android:textAppearance="?textAppearanceBodyMedium"
+                                    android:textColor="?android:attr/textColorPrimary" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+                    </LinearLayout>
                 </LinearLayout>
-
             </com.google.android.material.card.MaterialCardView>
 
+            <!-- Auto-Fetch App Selector Card -->
             <com.google.android.material.card.MaterialCardView
-                style="@style/DialogCard">
+                android:id="@+id/stealthAppPickerCard"
+                style="?attr/materialCardViewFilledStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardCornerRadius="20dp">
 
-                <ImageView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="-8dp"
-                    android:layout_marginTop="4dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_help_outline_24dp"
-                    android:tint="?colorOnSecondaryContainer"
-                    android:tintMode="src_in" />
-
-                <TextView
-                    style="@style/TerminalTutorialText"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="36dp"
-                    android:text="@string/stealth_info_update"
-                    android:textAppearance="?textAppearanceBodyMedium"
-                    android:textColor="?colorOnSecondaryContainer" />
+                    android:orientation="vertical"
+                    android:padding="16dp">
 
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Auto-Fetch App Disguise"
+                        android:textAppearance="?attr/textAppearanceTitleMedium"
+                        android:textColor="?colorPrimary" />
+
+                    <TextView
+                        android:id="@+id/stealthSelectedAppSummary"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Fetching installed apps so you can pick an app identity directly…"
+                        android:textAppearance="?attr/textAppearanceBodySmall"
+                        android:textColor="?android:attr/textColorSecondary" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnSelectAppIdentity"
+                            style="?attr/materialButtonTonalStyle"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="8dp"
+                            android:layout_weight="1"
+                            android:text="Select App" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnRandomizeIdentity"
+                            style="?attr/materialButtonOutlinedStyle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Random" />
+                    </LinearLayout>
+
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:scrollbars="none">
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/stealthQuickAppChips"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            app:singleLine="true" />
+                    </HorizontalScrollView>
+                </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
         </LinearLayout>
@@ -190,7 +393,7 @@
         android:layout_height="wrap_content"
         android:background="?attr/colorSurfaceContainerLow"
         android:paddingHorizontal="@dimen/margin_horizontal"
-        android:paddingVertical="16dp"
+        android:paddingVertical="14dp"
         app:fitsSystemWindowsInsets="bottom"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -198,11 +401,11 @@
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/packageNameLayout"
-            style="?textInputOutlinedDenseStyle"
+            style="@style/CapsuleTextInputLayout"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
-            android:hint="@string/stealth_package_name"
+            android:hint="Auto-selected disguise package ID"
             app:helperText="@string/stealth_package_name_helper_text"
             app:endIconMode="clear_text"
             app:fitsSystemWindowsInsets="start|end"
@@ -216,6 +419,8 @@
                 android:id="@+id/packageNameEditText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:minHeight="52dp"
+                android:textSize="15sp"
                 android:maxLines="1"
                 android:inputType="text" />
 

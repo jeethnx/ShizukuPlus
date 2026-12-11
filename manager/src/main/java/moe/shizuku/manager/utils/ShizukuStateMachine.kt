@@ -6,11 +6,16 @@ import android.provider.Settings
 import android.util.Log
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
 import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.ShizukuSettings
+import moe.shizuku.manager.firewall.FirewallManager
 import rikka.shizuku.Shizuku
 
 private val appContext = ShizukuApplication.appContext
@@ -21,6 +26,7 @@ object ShizukuStateMachine {
 
     private var state = AtomicReference<State>(State.STOPPED)
     private val listeners = CopyOnWriteArrayList<(State) -> Unit>()
+    private val bgScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     init {
         Shizuku.addBinderReceivedListenerSticky(
@@ -36,7 +42,20 @@ object ShizukuStateMachine {
     private fun transition(transform: (State) -> State) {
         val oldState = state.getAndUpdate(transform)
         val newState = transform(oldState)
-        if(oldState != newState) {
+        if (oldState != newState) {
+            if (newState == State.CRASHED) {
+                runCatching {
+                    DiagnosticsLogStore.record("StateMachine", "Shizuku binder died unexpectedly (was $oldState)")
+                }
+            } else if (newState == State.RUNNING) {
+                runCatching {
+                    if (ShizukuSettings.getFirewallAutoReapply()) {
+                        bgScope.launch {
+                            runCatching { FirewallManager.reapplySavedRules(appContext) }
+                        }
+                    }
+                }
+            }
             listeners.forEach { it(newState) }
             Log.d("ShizukuStateMachine", newState.toString())
         }
@@ -74,7 +93,7 @@ object ShizukuStateMachine {
     }
 
     fun isDead(): Boolean {
-        return (get() == State.STOPPED || get() == State.CRASHED) 
+        return (get() == State.STOPPED || get() == State.CRASHED)
     }
 
     fun addListener(listener: (State) -> Unit) {

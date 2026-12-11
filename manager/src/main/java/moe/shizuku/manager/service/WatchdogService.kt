@@ -18,17 +18,43 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.MainActivity
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter
+import moe.shizuku.manager.utils.DiagnosticsLogStore
 import moe.shizuku.manager.utils.SettingsPage
 import moe.shizuku.manager.utils.ShizukuStateMachine
+import java.util.ArrayDeque
 import java.util.concurrent.atomic.AtomicBoolean
 
 class WatchdogService : Service() {
 
+    private val restartTimestamps = ArrayDeque<Long>()
+
     private val stateListener: (ShizukuStateMachine.State) -> Unit = {
         if (it == ShizukuStateMachine.State.CRASHED) {
-            showCrashNotification()
-            ShizukuReceiverStarter.start(applicationContext)
+            handleUnexpectedStop()
         }
+    }
+
+    private fun handleUnexpectedStop() {
+        val now = System.currentTimeMillis()
+        val windowMs = 5 * 60 * 1000L
+        while (restartTimestamps.isNotEmpty() && now - restartTimestamps.peekFirst()!! > windowMs) {
+            restartTimestamps.removeFirst()
+        }
+        val maxRestarts = ShizukuSettings.getWatchdogMaxRestarts()
+        if (maxRestarts > 0 && restartTimestamps.size >= maxRestarts) {
+            DiagnosticsLogStore.record("Watchdog", "Restart limit reached ($maxRestarts in 5 min); pausing auto-restart")
+            Log.w(TAG, "Watchdog restart limit reached ($maxRestarts in 5 min)")
+            if (ShizukuSettings.getWatchdogCrashNotifications()) {
+                showCrashNotification()
+            }
+            return
+        }
+        restartTimestamps.addLast(now)
+        DiagnosticsLogStore.record("Watchdog", "Service stopped unexpectedly; restarting (${restartTimestamps.size})")
+        if (ShizukuSettings.getWatchdogCrashNotifications()) {
+            showCrashNotification()
+        }
+        ShizukuReceiverStarter.start(applicationContext)
     }
 
     override fun onCreate() {
@@ -80,7 +106,7 @@ class WatchdogService : Service() {
 
         val launchIntent = Intent(this, MainActivity::class.java).apply {
             addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or 
+                Intent.FLAG_ACTIVITY_NEW_TASK or
                 Intent.FLAG_ACTIVITY_CLEAR_TOP or
                 Intent.FLAG_ACTIVITY_SINGLE_TOP
             )
@@ -99,6 +125,9 @@ class WatchdogService : Service() {
         return NotificationCompat.Builder(this, channelId)
             .setContentTitle(getString(R.string.watchdog_running))
             .setSmallIcon(R.drawable.ic_system_icon)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(launchPendingIntent)
             .addAction(
                 R.drawable.ic_close_24,
@@ -122,7 +151,7 @@ class WatchdogService : Service() {
         nm.createNotificationChannel(channel)
 
         val learnMoreIntent = Intent(Intent.ACTION_VIEW).apply {
-            setData(Uri.parse("https://github.com/thedjchi/Shizuku/wiki#shizuku-keeps-stopping-randomly"))
+            setData(Uri.parse("https://shizuku.rikka.app/guide/setup/"))
         }
         val learnMorePendingIntent = PendingIntent.getActivity(this, 0, learnMoreIntent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 

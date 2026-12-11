@@ -31,7 +31,7 @@ class AdbPairingAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        
+
         if (!(EnvironmentUtils.isTelevision() && EnvironmentUtils.isTlsSupported())) {
             Toast.makeText(this, getString(R.string.toast_accessibility_tv_only), Toast.LENGTH_SHORT).show()
             disableSelf()
@@ -40,7 +40,7 @@ class AdbPairingAccessibilityService : AccessibilityService() {
 
         val intent = Intent(this, MainActivity::class.java).apply {
             addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or 
+                Intent.FLAG_ACTIVITY_NEW_TASK or
                 Intent.FLAG_ACTIVITY_CLEAR_TOP or
                 Intent.FLAG_ACTIVITY_SINGLE_TOP
             )
@@ -99,7 +99,7 @@ class AdbPairingAccessibilityService : AccessibilityService() {
                 }.onSuccess {
                     if (it) {
                         toastMsg = "${getString(R.string.notification_adb_pairing_succeed_title)}. ${getString(R.string.notification_adb_pairing_succeed_text)}"
-                   
+
                         val intent = Intent(this@AdbPairingAccessibilityService, MainActivity::class.java).apply {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                         }

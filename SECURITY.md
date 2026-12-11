@@ -2,11 +2,11 @@
 
 ## Supported Versions
 
-Security updates are provided **only** for the following versions of Shizuku:
+Security updates are provided **only** for the following versions of Shizuku+:
 
 | Version | Supported |
 | ------- | --------- |
-| Latest stable release | ✅* |
+| Latest release | ✅ |
 | Latest debug / prerelease | ✅ |
 | Older versions | ❌ |
 
@@ -16,9 +16,9 @@ Reports affecting unsupported versions may be closed without action.
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in Shizuku, please report it **privately** and practice responsible disclosure. [See how](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-a-vulnerability/privately-reporting-a-security-vulnerability).
+If you discover a security vulnerability in Shizuku+, please report it **privately** via GitHub Security Advisories and practice responsible disclosure.
 
-Shizuku provides access to **ADB-level and/or root-level privileges**, so security issues may have a high impact.
+Shizuku+ provides access to **ADB-level and/or root-level privileges**, so security issues may have a high impact.
 
 When reporting a vulnerability, you may include any of the following:
 

@@ -66,6 +66,7 @@ class AdbDialogFragment : DialogFragment() {
         port.observe(this) {
             if (it > 65535 || it < 1) return@observe
             port.removeObservers(this)
+            moe.shizuku.manager.adb.WadbAutoFetcher.cachePort(it)
             startAndDismiss(it)
         }
     }

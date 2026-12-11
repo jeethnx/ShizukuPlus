@@ -178,57 +178,97 @@ class AdbPairingService : Service() {
     private fun handleResult(success: Boolean, exception: Throwable?) {
         stopForeground(STOP_FOREGROUND_DETACH)
 
-        val title: String
-        val text: String?
+        val nm = getSystemService(NotificationManager::class.java)
 
         if (success) {
             Log.i(tag, "Pair succeed")
-
-            title = getString(R.string.notification_adb_pairing_succeed_title)
-            text = getString(R.string.notification_adb_pairing_succeed_text)
-
+            ShizukuSettings.setAdbPaired(true)
+            moe.shizuku.manager.utils.DiagnosticsLogStore.record(tag, "Wireless ADB pairing succeeded; auto-starting Shizuku")
             stopSearch()
-        } else {
-            title = getString(R.string.notification_adb_pairing_failed_title)
 
-            text = when (exception) {
-                is ConnectException -> {
-                    getString(R.string.cannot_connect_port)
+            // Immediately show "Pairing successful — starting Shizuku..." while auto-starting in background
+            nm.notify(
+                NOTIFICATION_ID,
+                Notification.Builder(this, NOTIFICATION_CHANNEL)
+                    .setColor(getColor(R.color.notification))
+                    .setSmallIcon(R.drawable.ic_system_icon)
+                    .setContentTitle(getString(R.string.notification_adb_pairing_succeed_title))
+                    .setContentText(getString(R.string.notification_adb_pairing_autostarting_text))
+                    .setContentIntent(launchPendingIntent)
+                    .addAction(startNotificationAction)
+                    .setAutoCancel(true)
+                    .build()
+            )
+
+            GlobalScope.launch(Dispatchers.IO) {
+                val autoStarted = WadbAutoFetcher.tryAutoStartInBackground(
+                    applicationContext,
+                    reason = "post_pairing",
+                    timeoutMs = 10_000L
+                )
+
+                val finalTitle = if (autoStarted) {
+                    getString(R.string.notification_adb_pairing_autostart_done_title)
+                } else {
+                    getString(R.string.notification_adb_pairing_succeed_title)
                 }
-                is AdbInvalidPairingCodeException -> {
-                    getString(R.string.paring_code_is_wrong)
+                val finalText = if (autoStarted) {
+                    getString(R.string.notification_adb_pairing_autostart_done_text)
+                } else {
+                    getString(R.string.notification_adb_pairing_succeed_text)
                 }
-                is AdbKeyException -> {
-                    getString(R.string.adb_error_key_store)
-                }
-                else -> {
-                    exception?.let { Log.getStackTraceString(it) }
-                }
+
+                nm.notify(
+                    NOTIFICATION_ID,
+                    Notification.Builder(this@AdbPairingService, NOTIFICATION_CHANNEL)
+                        .setColor(getColor(R.color.notification))
+                        .setSmallIcon(R.drawable.ic_system_icon)
+                        .setContentTitle(finalTitle)
+                        .setContentText(finalText)
+                        .setContentIntent(launchPendingIntent)
+                        .apply {
+                            if (!autoStarted) {
+                                addAction(startNotificationAction)
+                            }
+                        }
+                        .setAutoCancel(true)
+                        .build()
+                )
+                stopSelf()
             }
+            return
+        }
 
-            if (exception != null) {
-                Log.w(tag, "Pair failed", exception)
-            } else {
-                Log.w(tag, "Pair failed")
+        val title = getString(R.string.notification_adb_pairing_failed_title)
+        val text = when (exception) {
+            is ConnectException -> {
+                getString(R.string.cannot_connect_port)
+            }
+            is AdbInvalidPairingCodeException -> {
+                getString(R.string.paring_code_is_wrong)
+            }
+            is AdbKeyException -> {
+                getString(R.string.adb_error_key_store)
+            }
+            else -> {
+                exception?.let { Log.getStackTraceString(it) }
             }
         }
 
-        getSystemService(NotificationManager::class.java).notify(
+        if (exception != null) {
+            Log.w(tag, "Pair failed", exception)
+        } else {
+            Log.w(tag, "Pair failed")
+        }
+
+        nm.notify(
             NOTIFICATION_ID,
             Notification.Builder(this, NOTIFICATION_CHANNEL)
                 .setColor(getColor(R.color.notification))
                 .setSmallIcon(R.drawable.ic_system_icon)
                 .setContentTitle(title)
                 .setContentText(text)
-                .apply {
-                    if (!success) {
-                        addAction(retryNotificationAction)
-                    } else {
-                        setContentIntent(launchPendingIntent)
-                        addAction(startNotificationAction)
-                        setAutoCancel(true)
-                    }
-                }
+                .addAction(retryNotificationAction)
                 .build()
         )
         stopSelf()
