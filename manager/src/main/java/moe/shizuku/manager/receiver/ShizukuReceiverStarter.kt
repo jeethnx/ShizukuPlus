@@ -19,6 +19,7 @@ import moe.shizuku.manager.AppConstants
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.ShizukuSettings.LaunchMethod
 import moe.shizuku.manager.starter.Starter
+import moe.shizuku.manager.utils.DiagnosticsLogStore
 import moe.shizuku.manager.utils.EnvironmentUtils
 import moe.shizuku.manager.utils.SettingsPage
 import moe.shizuku.manager.utils.ShizukuStateMachine
@@ -38,6 +39,11 @@ object ShizukuReceiverStarter {
     }
 
     fun start(context: Context, forceStart: Boolean = false) {
+        if (ShizukuSettings.isEmergencyKillSwitchActive()) {
+            Log.i(AppConstants.TAG, "ShizukuReceiverStarter blocked: Emergency Kill Switch is active")
+            DiagnosticsLogStore.record("KillSwitch", "Blocked receiver auto-start while Kill Switch is active")
+            return
+        }
         if ((UserHandleCompat.myUserId() > 0 || ShizukuStateMachine.isRunning()) && !forceStart) return
 
         if (ShizukuSettings.getLastLaunchMode() == LaunchMethod.ROOT) {

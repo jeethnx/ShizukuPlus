@@ -62,19 +62,19 @@ class SystemScoreActivity : AppBarActivity() {
         btnRescan.setOnClickListener { runScan() }
         btnCopyMd.setOnClickListener {
             val report = lastReport ?: return@setOnClickListener
-            copyText("Shizuku+ System Posture Report", report.markdownReport)
+            copyText("Shizuku Xtra System Posture Report", report.markdownReport)
             Toast.makeText(this, "Sanitized Markdown report copied (${report.overallScore}/100)", Toast.LENGTH_SHORT).show()
         }
         btnCopyJson.setOnClickListener {
             val report = lastReport ?: return@setOnClickListener
-            copyText("Shizuku+ System Posture JSON", report.jsonReport)
+            copyText("Shizuku Xtra System Posture JSON", report.jsonReport)
             Toast.makeText(this, "Sanitized JSON report copied", Toast.LENGTH_SHORT).show()
         }
         btnShare.setOnClickListener {
             val report = lastReport ?: return@setOnClickListener
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
-                putExtra(Intent.EXTRA_SUBJECT, "Shizuku+ System Posture Report (${report.overallScore}/100 · Grade ${report.grade})")
+                putExtra(Intent.EXTRA_SUBJECT, "Shizuku Xtra System Posture Report (${report.overallScore}/100 · Grade ${report.grade})")
                 putExtra(Intent.EXTRA_TEXT, report.markdownReport)
             }
             startActivity(Intent.createChooser(shareIntent, "Share Sanitized System Report"))

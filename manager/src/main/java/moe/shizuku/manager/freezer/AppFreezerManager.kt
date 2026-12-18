@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.ShizukuSettings
+import moe.shizuku.manager.home.ActiveOverridesEngine
 import moe.shizuku.manager.utils.DiagnosticsLogStore
 import moe.shizuku.manager.utils.ShellResult
 import moe.shizuku.manager.utils.ShizukuShell
@@ -55,6 +56,30 @@ object AppFreezerManager {
         val cur = getManagedFreezeList().toMutableSet()
         if (managed) cur.add(pkg) else cur.remove(pkg)
         saveManagedFreezeList(cur)
+        ActiveOverridesEngine.invalidateCache()
+    }
+
+    /**
+     * Counts apps that are currently actively frozen (suspended or disabled user apps)
+     * plus any managed frozen packages that are currently in a frozen state.
+     */
+    fun countActivelyFrozenApps(context: Context): Int {
+        val pm = context.packageManager
+        val managed = getManagedFreezeList()
+        @Suppress("DEPRECATION")
+        val apps = runCatching { pm.getInstalledApplications(PackageManager.MATCH_DISABLED_COMPONENTS) }
+            .getOrDefault(emptyList())
+        var count = 0
+        for (ai in apps) {
+            if (ai.packageName == context.packageName) continue
+            val isSystem = (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+            val isSuspended = (ai.flags and ApplicationInfo.FLAG_SUSPENDED) != 0
+            val isDisabled = !ai.enabled
+            if (isSuspended || (!isSystem && isDisabled) || (ai.packageName in managed && (isSuspended || isDisabled))) {
+                count++
+            }
+        }
+        return count
     }
 
     suspend fun loadApps(context: Context, includeSystem: Boolean = false): List<FreezerAppItem> = withContext(Dispatchers.IO) {
@@ -112,6 +137,7 @@ object AppFreezerManager {
             "pm unsuspend --user 0 $q"
         }
         val res = ShizukuShell.exec(cmd)
+        ActiveOverridesEngine.invalidateCache()
         DiagnosticsLogStore.record(TAG, "${if (suspend) "Suspended" else "Unsuspended"} $pkg (exit=${res.exitCode})")
         res
     }
@@ -125,6 +151,7 @@ object AppFreezerManager {
             "pm enable --user 0 $q; pm unsuspend --user 0 $q 2>/dev/null; appops set $q RUN_ANY_IN_BACKGROUND allow 2>/dev/null"
         }
         val res = ShizukuShell.exec(cmd)
+        ActiveOverridesEngine.invalidateCache()
         DiagnosticsLogStore.record(TAG, "${if (freeze) "Deep-froze" else "Unfroze"} $pkg (exit=${res.exitCode})")
         res
     }
@@ -166,6 +193,7 @@ object AppFreezerManager {
         }
         ShizukuShell.exec(cmds)
         saveManagedFreezeList(emptySet())
+        ActiveOverridesEngine.invalidateCache()
         DiagnosticsLogStore.record(TAG, "Unfroze all ${managed.size} managed apps")
         "Unfroze ${managed.size} app(s)"
     }
@@ -190,7 +218,7 @@ object AppFreezerManager {
         FreezerPreset(
             id = "add_running_third_party",
             title = "Add Running 3rd-Party Apps to Hibernate List",
-            subtitle = "Queues active third-party background apps (excluding Shizuku+) into your auto-hibernate list."
+            subtitle = "Queues active third-party background apps (excluding Shizuku Xtra) into your auto-hibernate list."
         ),
         FreezerPreset(
             id = "restrict_standby_all",

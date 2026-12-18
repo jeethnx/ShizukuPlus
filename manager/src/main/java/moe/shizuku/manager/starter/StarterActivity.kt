@@ -42,17 +42,27 @@ class StarterActivity : AppBarActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        if (ShizukuSettings.isEmergencyKillSwitchActive()) {
+            android.widget.Toast.makeText(
+                this,
+                "Kill Switch is active — open Revival Options first",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+            finish()
+            return
+        }
+
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         supportActionBar?.setHomeAsUpIndicator(R.drawable.ic_close_24)
 
         val binding = StarterActivityBinding.inflate(layoutInflater, rootView, true)
 
         viewModel.output.observe(this) {
-            val output = it.data!!.trim()
+            val output = it.data?.toString()?.trim().orEmpty()
             if (output.endsWith(Starter.serviceStartedMessage)) {
                 val closeDelayMs = if (ShizukuSettings.getAutoCloseStarter()) 500L else 3000L
                 window?.decorView?.postDelayed({
-                    if (!isFinishing) finish()
+                    if (!isFinishing && !isDestroyed) finish()
                 }, closeDelayMs)
             } else if (it.status == Status.ERROR) {
                 var message = 0
@@ -74,7 +84,7 @@ class StarterActivity : AppBarActivity() {
                     }
                 }
 
-                if (message != 0) {
+                if (message != 0 && !isFinishing && !isDestroyed) {
                     MaterialAlertDialogBuilder(this)
                         .setMessage(message)
                         .setPositiveButton(android.R.string.ok, null)

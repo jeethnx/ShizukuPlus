@@ -109,7 +109,7 @@ class PowerToolsActivity : AppBarActivity() {
 
     private fun maxOutSelfPrivileges() {
         lifecycleScope.launch {
-            Toast.makeText(this@PowerToolsActivity, "Escalating Shizuku+ capabilities…", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this@PowerToolsActivity, "Escalating Shizuku Xtra capabilities…", Toast.LENGTH_SHORT).show()
             val report = PrivilegeEscalator.maxOutPrivileges(applicationContext)
             MaterialAlertDialogBuilder(this@PowerToolsActivity)
                 .setTitle("Privilege Level Maximized")
@@ -284,9 +284,11 @@ class PowerToolsActivity : AppBarActivity() {
                             Toast.makeText(this, "Enter a valid setting key name", Toast.LENGTH_SHORT).show()
                             return@setPositiveButton
                         }
+                        val qNs = ShizukuShell.shellQuote(ns)
+                        val qKey = ShizukuShell.shellQuote(k)
                         if (v.isEmpty()) {
                             lifecycleScope.launch {
-                                val res = ShizukuShell.exec("settings get $ns $k").stdout.trim()
+                                val res = ShizukuShell.exec("settings get $qNs $qKey").stdout.trim()
                                 MaterialAlertDialogBuilder(this@PowerToolsActivity)
                                     .setTitle("$ns / $k")
                                     .setMessage("Current value:\n${res.ifEmpty { "(null)" }}")
@@ -294,7 +296,7 @@ class PowerToolsActivity : AppBarActivity() {
                                     .show()
                             }
                         } else {
-                            runCommand("Updating $ns/$k…", "settings put $ns $k ${ShizukuShell.shellQuote(v)}")
+                            runCommand("Updating $ns/$k…", "settings put $qNs $qKey ${ShizukuShell.shellQuote(v)}")
                         }
                     }
                     .setNegativeButton(android.R.string.cancel, null)

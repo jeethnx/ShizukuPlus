@@ -16,9 +16,9 @@ import moe.shizuku.manager.utils.ShizukuShell
 import java.util.concurrent.TimeUnit
 
 /**
- * Background periodic Self-Healing Health Check worker.
- * Runs silently in the background, verifies all 8 Shizuku+ modules + app stability,
- * and auto-fixes any drifted rules, stale threat feeds, missing privileges, or bloated caches.
+ * Background periodic Autonomous Self-Healing & Maintenance worker.
+ * Audits all 12 ShizukuXtra module domains + own-app logs & crash stability,
+ * and deterministically repairs drifted rules, terminal shims, stale feeds, or runtime faults.
  */
 class HealthCheckWorker(
     context: Context,
@@ -27,7 +27,7 @@ class HealthCheckWorker(
 
     override suspend fun doWork(): Result {
         return try {
-            if (!ShizukuSettings.getAutoHealEnabled()) {
+            if (ShizukuSettings.isEmergencyKillSwitchActive() || !ShizukuSettings.getAutoHealEnabled()) {
                 return Result.success()
             }
 
@@ -38,11 +38,16 @@ class HealthCheckWorker(
                 }
             }
 
-            val (fixed, report) = HealthMonitorEngine.autoFixAllIssues(applicationContext)
-            Log.i(TAG, "Background health check done: score=${report.overallScore}%, fixed=$fixed")
-            DiagnosticsLogStore.record(TAG, "Periodic self-heal: ${report.overallScore}% (${report.healthyCount}/${report.totalChecks} OK, $fixed fixed)")
+            val (audit, report) = AppGuardianEngine.runSmartAutoFix(applicationContext)
+            val fixed = audit.appliedOutcomes.count { it.success }
+            Log.i(TAG, "Background self-healing done: score=${report.overallScore}%, grade=${audit.grade}, fixed=$fixed")
+            DiagnosticsLogStore.record(
+                TAG,
+                "Periodic self-heal (${audit.grade.label}): ${report.overallScore}% (${report.healthyCount}/${report.totalChecks} OK, $fixed fixed)"
+            )
             Result.success()
         } catch (t: Throwable) {
+            CrashWatchdog.recordHandledFault(applicationContext, "HealthCheckWorker", t)
             Log.w(TAG, "Background health check failed", t)
             Result.retry()
         }
@@ -50,8 +55,9 @@ class HealthCheckWorker(
 
     companion object {
         private const val TAG = "HealthCheckWorker"
-        private const val UNIQUE_PERIODIC_NAME = "shizuku_plus_self_heal_periodic"
-        private const val UNIQUE_ONETIME_NAME = "shizuku_plus_self_heal_now"
+        const val UNIQUE_PERIODIC_NAME = "shizuku_xtra_self_heal_periodic"
+        private const val LEGACY_PERIODIC_NAME = "shizuku_plus_self_heal_periodic"
+        private const val UNIQUE_ONETIME_NAME = "shizuku_xtra_self_heal_now"
 
         @JvmStatic
         fun syncSchedule(context: Context) {
@@ -64,21 +70,25 @@ class HealthCheckWorker(
 
         @JvmStatic
         fun schedule(context: Context) {
+            val wm = WorkManager.getInstance(context)
+            wm.cancelUniqueWork(LEGACY_PERIODIC_NAME)
             val intervalMin = ShizukuSettings.getAutoHealIntervalMin().toLong().coerceAtLeast(15L)
             val request = PeriodicWorkRequestBuilder<HealthCheckWorker>(intervalMin, TimeUnit.MINUTES)
                 .build()
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            wm.enqueueUniquePeriodicWork(
                 UNIQUE_PERIODIC_NAME,
                 ExistingPeriodicWorkPolicy.UPDATE,
                 request
             )
-            Log.i(TAG, "Scheduled periodic self-heal every ${intervalMin}m")
+            Log.i(TAG, "Scheduled periodic self-healing every ${intervalMin}m")
         }
 
         @JvmStatic
         fun cancel(context: Context) {
-            WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_PERIODIC_NAME)
-            Log.i(TAG, "Cancelled periodic self-heal")
+            val wm = WorkManager.getInstance(context)
+            wm.cancelUniqueWork(LEGACY_PERIODIC_NAME)
+            wm.cancelUniqueWork(UNIQUE_PERIODIC_NAME)
+            Log.i(TAG, "Cancelled periodic self-healing")
         }
 
         @JvmStatic

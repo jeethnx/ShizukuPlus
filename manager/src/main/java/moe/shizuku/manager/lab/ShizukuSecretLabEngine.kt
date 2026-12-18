@@ -26,11 +26,14 @@ data class SecretLabSnapshot(
     val pointerLocation: Boolean = false,
     val showRefreshRate: Boolean = false,
     val hwuiProfileBars: Boolean = false,
-    val forceDarkOverride: Boolean = false
+    val forceDarkOverride: Boolean = false,
+    val fontScale: Float = 1.0f,
+    val daltonizerMode: Int = 0
 )
 
 /**
- * Shizuku Secret Lab — advanced hidden Android capabilities executable via Shizuku (uid 2000 / root).
+ * Shizuku Secret Lab — Cloak & Stealth Suite, Reconnaissance Suite, Fun & Beneficial Studio,
+ * and hidden Android capabilities executable via Shizuku (uid 2000 / root).
  */
 object ShizukuSecretLabEngine {
 
@@ -40,6 +43,14 @@ object ShizukuSecretLabEngine {
         "alarm_clock" to "Alarm Clock",
         "bluetooth" to "Bluetooth",
         "wifi" to "Wi-Fi",
+        "mobile" to "Cellular Signal Bars",
+        "vpn" to "VPN Key Icon",
+        "hotspot" to "Hotspot / Tether",
+        "location" to "GPS / Location Icon",
+        "microphone" to "Microphone Indicator",
+        "camera" to "Camera Indicator",
+        "data_saver" to "Data Saver",
+        "ethernet" to "Ethernet",
         "headset" to "Headset / Earphones",
         "cast" to "Cast / Screen Share",
         "managed_profile" to "Work Profile",
@@ -65,6 +76,8 @@ object ShizukuSecretLabEngine {
             echo "STAYAWAKE=$(settings get global stay_on_while_plugged_in 2>/dev/null)"
             echo "DOZE=$(dumpsys deviceidle get deep 2>/dev/null | head -n 1)"
             echo "MONO=$(settings get secure accessibility_display_daltonizer_enabled 2>/dev/null)"
+            echo "DALTON=$(settings get secure accessibility_display_daltonizer 2>/dev/null)"
+            echo "FSCALE=$(settings get system font_scale 2>/dev/null)"
             echo "TOUCHES=$(settings get system show_touches 2>/dev/null)"
             echo "POINTER=$(settings get system pointer_location 2>/dev/null)"
             echo "REFRATE=$(settings get system show_refresh_rate 2>/dev/null)"
@@ -103,9 +116,214 @@ object ShizukuSecretLabEngine {
             pointerLocation = kv["POINTER"] == "1",
             showRefreshRate = kv["REFRATE"] == "1",
             hwuiProfileBars = kv["HWUIPROF"] == "visual_bars",
-            forceDarkOverride = kv["FDARK"] == "true"
+            forceDarkOverride = kv["FDARK"] == "true",
+            fontScale = kv["FSCALE"]?.toFloatOrNull() ?: 1.0f,
+            daltonizerMode = kv["DALTON"]?.toIntOrNull() ?: 0
         )
     }
+
+    // ─── CLOAK & STEALTH SUITE ──────────────────────────────────────────────
+
+    suspend fun cloakPackage(pkg: String, cloak: Boolean): Pair<Boolean, String> = withContext(Dispatchers.IO) {
+        val q = ShizukuShell.shellQuote(pkg)
+        val cmd = if (cloak) {
+            "pm hide $q 2>&1 || pm disable-user --user 0 $q 2>&1"
+        } else {
+            "pm unhide $q 2>&1; pm enable $q 2>&1"
+        }
+        val res = ShizukuShell.exec(cmd, timeoutMs = 8_000L)
+        DiagnosticsLogStore.record("SecretLab", "App Cloak pkg=$pkg cloak=$cloak (ok=${res.isSuccess})")
+        val action = if (cloak) "Cloaked (hidden from launcher & recents)" else "Uncloaked & restored"
+        res.isSuccess to "$action: $pkg"
+    }
+
+    suspend fun listCloakedOrDisabledPackages(): List<String> = withContext(Dispatchers.IO) {
+        val out = ShizukuShell.exec("pm list packages -d -3 2>/dev/null | sed 's/^package://'", timeoutMs = 6_000L).stdout
+        out.lineSequence().map { it.trim() }.filter { it.contains('.') }.sorted().toList()
+    }
+
+    suspend fun applyPrivacyCloakPreset(pkg: String): Pair<Boolean, String> = withContext(Dispatchers.IO) {
+        val q = ShizukuShell.shellQuote(pkg)
+        val res = ShizukuShell.exec(
+            """
+            appops set $q CAMERA ignore 2>/dev/null
+            appops set $q RECORD_AUDIO ignore 2>/dev/null
+            appops set $q READ_CLIPBOARD ignore 2>/dev/null
+            appops set $q COARSE_LOCATION ignore 2>/dev/null
+            appops set $q FINE_LOCATION ignore 2>/dev/null
+            """.trimIndent()
+        )
+        DiagnosticsLogStore.record("SecretLab", "Sensor/Clipboard Privacy Cloak applied to $pkg")
+        res.isSuccess to "Cloaked Camera, Mic, Clipboard & Location AppOps for $pkg"
+    }
+
+    suspend fun runCloakPostureAudit(): String = withContext(Dispatchers.IO) {
+        val d = "$"
+        val out = ShizukuShell.exec(
+            """
+            echo "=== Stealth & Cloak Posture Audit ==="
+            echo "Dev Options       : ${d}(settings get global development_settings_enabled 2>/dev/null)"
+            echo "USB Debugging     : ${d}(settings get global adb_enabled 2>/dev/null)"
+            echo "Wireless ADB      : ${d}(settings get global adb_wifi_enabled 2>/dev/null)"
+            echo "USB Config        : ${d}(getprop sys.usb.config 2>/dev/null)"
+            echo "Private DNS Mode  : ${d}(settings get global private_dns_mode 2>/dev/null) (${d}(settings get global private_dns_specifier 2>/dev/null))"
+            echo "Verified Boot     : ${d}(getprop ro.boot.verifiedbootstate 2>/dev/null) / flash=${d}(getprop ro.boot.flash.locked 2>/dev/null)"
+            echo "SELinux Enforce   : ${d}(getenforce 2>/dev/null)"
+            echo "Status Icon Cloak : ${d}(settings get secure icon_blacklist 2>/dev/null)"
+            echo "Hostname          : ${d}(getprop net.hostname 2>/dev/null)"
+            echo ""
+            echo "=== Windows with FLAG_SECURE (Screenshot Cloaked) ==="
+            dumpsys window windows 2>/dev/null | grep -E 'Window #|FLAG_SECURE' | grep -B 1 'FLAG_SECURE' | head -n 20
+            """.trimIndent(),
+            timeoutMs = 8_000L
+        ).combined.trim()
+        DiagnosticsLogStore.record("SecretLab", "Ran Cloak & Stealth Posture Audit")
+        out.ifBlank { "No cloak posture output." }
+    }
+
+    // ─── RECONNAISSANCE SUITE ───────────────────────────────────────────────
+
+    suspend fun reconNetworkSockets(): String = withContext(Dispatchers.IO) {
+        val out = ShizukuShell.exec(
+            """
+            echo "=== Listening TCP/TCP6/UDP Sockets (/proc/net) ==="
+            if command -v ss >/dev/null 2>&1; then
+                ss -tulnp 2>/dev/null | head -n 45
+            else
+                awk 'NR>1 && ${'$'}4=="0A" {printf "TCP4 LISTEN %s uid=%s\n", ${'$'}2, ${'$'}8}' /proc/net/tcp 2>/dev/null | head -n 25
+                awk 'NR>1 && ${'$'}4=="0A" {printf "TCP6 LISTEN %s uid=%s\n", ${'$'}2, ${'$'}8}' /proc/net/tcp6 2>/dev/null | head -n 25
+                awk 'NR>1 {printf "UDP4 %s uid=%s\n", ${'$'}2, ${'$'}8}' /proc/net/udp 2>/dev/null | head -n 15
+            fi
+            echo ""
+            echo "=== Active Routes & DNS ==="
+            ip route 2>/dev/null | head -n 12
+            getprop | grep -E '\[net\.dns|\[dhcp\..*dns' | head -n 10
+            """.trimIndent(),
+            timeoutMs = 8_000L
+        ).combined.trim()
+        DiagnosticsLogStore.record("SecretLab", "Ran Live Network Socket Recon")
+        out.ifBlank { "No network socket telemetry available." }
+    }
+
+    suspend fun reconSpySensorsAndListeners(): String = withContext(Dispatchers.IO) {
+        val d = "$"
+        val out = ShizukuShell.exec(
+            """
+            echo "=== Enabled Accessibility Services ==="
+            echo "${d}(settings get secure enabled_accessibility_services 2>/dev/null)"
+            echo ""
+            echo "=== Notification Listeners ==="
+            echo "${d}(settings get secure enabled_notification_listeners 2>/dev/null)"
+            echo ""
+            echo "=== Active Device Admins ==="
+            dumpsys device_policy 2>/dev/null | grep -E 'AdminInfo|ComponentInfo' | head -n 20
+            echo ""
+            echo "=== Recent Camera / Mic / Location AppOps Activity ==="
+            dumpsys appops 2>/dev/null | grep -E '(CAMERA|RECORD_AUDIO|FINE_LOCATION|READ_CLIPBOARD)' | grep -E 'Access:|running' | head -n 25
+            echo ""
+            echo "=== Active Kernel/Power WakeLocks ==="
+            dumpsys power 2>/dev/null | grep -A 15 'Wake Locks:' | head -n 18
+            """.trimIndent(),
+            timeoutMs = 9_000L
+        ).combined.trim()
+        DiagnosticsLogStore.record("SecretLab", "Ran Spy-Sensor & Listener Recon")
+        out.ifBlank { "No active spy sensors or listeners detected." }
+    }
+
+    suspend fun reconExportedAttackSurface(): String = withContext(Dispatchers.IO) {
+        val out = ShizukuShell.exec(
+            """
+            echo "=== 3rd-Party Exported Deep-Link & Intent Attack Surface ==="
+            dumpsys package resolvers 2>/dev/null | grep -E '(Scheme:|Authority:|com\.|org\.|io\.)' | head -n 55
+            echo ""
+            echo "=== Running 3rd-Party Services ==="
+            dumpsys activity services 2>/dev/null | grep 'ServiceRecord{' | grep -v 'com.android.' | grep -v 'com.google.android.gms' | head -n 30
+            """.trimIndent(),
+            timeoutMs = 9_000L
+        ).combined.trim()
+        DiagnosticsLogStore.record("SecretLab", "Ran Exported Attack Surface Recon")
+        out.ifBlank { "No exported surface details returned." }
+    }
+
+    suspend fun reconRadioEnvironment(): String = withContext(Dispatchers.IO) {
+        val out = ShizukuShell.exec(
+            """
+            echo "=== Wi-Fi Radio & Link Recon ==="
+            dumpsys wifi 2>/dev/null | grep -E '(mWifiInfo|SSID:|BSSID:|RSSI:|Link speed:|Frequency:|Wi-Fi standard:|Security type:)' | head -n 20
+            echo ""
+            echo "=== Cellular / Telephony Radio Recon ==="
+            dumpsys telephony.registry 2>/dev/null | grep -E '(mServiceState=|mSignalStrength=|mDataConnectionState=|mDataNetworkType=)' | head -n 16
+            """.trimIndent(),
+            timeoutMs = 8_000L
+        ).combined.trim()
+        DiagnosticsLogStore.record("SecretLab", "Ran Wi-Fi & Cellular Radio Recon")
+        out.ifBlank { "No radio telemetry returned." }
+    }
+
+    // ─── FUN & BENEFICIAL LAB STUDIO ────────────────────────────────────────
+
+    suspend fun applyCustomDemoMode(
+        hhmm: String,
+        batteryPct: Int,
+        plugged: Boolean,
+        networkType: String,
+        hideNotifications: Boolean
+    ): ShellResult = withContext(Dispatchers.IO) {
+        val safeClock = hhmm.filter { it.isDigit() }.take(4).padStart(4, '0')
+        val safeBat = batteryPct.coerceIn(0, 100)
+        val safeNet = networkType.lowercase().takeIf { it in setOf("5g", "lte", "4g", "3g", "hide") } ?: "5g"
+        val netCmd = if (safeNet == "hide") {
+            "am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e mobile hide 2>/dev/null"
+        } else {
+            "am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e mobile show -e datatype $safeNet -e level 4 2>/dev/null"
+        }
+        val res = ShizukuShell.exec(
+            """
+            settings put global sysui_demo_allowed 1
+            am broadcast -a com.android.systemui.demo -e command enter 2>/dev/null
+            am broadcast -a com.android.systemui.demo -e command clock -e hhmm $safeClock 2>/dev/null
+            am broadcast -a com.android.systemui.demo -e command battery -e level $safeBat -e plugged $plugged 2>/dev/null
+            $netCmd
+            am broadcast -a com.android.systemui.demo -e command notifications -e visible ${!hideNotifications} 2>/dev/null
+            """.trimIndent()
+        )
+        DiagnosticsLogStore.record("SecretLab", "Custom Demo Studio clock=$safeClock bat=$safeBat% net=$safeNet")
+        res
+    }
+
+    suspend fun setColorVisionMode(mode: Int): ShellResult {
+        // -1 = off, 0 = Grayscale/Monochrome, 11 = Protanomaly, 12 = Deuteranomaly, 13 = Tritanomaly, 99 = Color Inversion
+        val cmd = when (mode) {
+            -1 -> "settings put secure accessibility_display_daltonizer_enabled 0; settings put secure accessibility_display_inversion_enabled 0"
+            99 -> "settings put secure accessibility_display_daltonizer_enabled 0; settings put secure accessibility_display_inversion_enabled 1"
+            else -> "settings put secure accessibility_display_inversion_enabled 0; settings put secure accessibility_display_daltonizer_enabled 1; settings put secure accessibility_display_daltonizer $mode"
+        }
+        val res = ShizukuShell.exec(cmd)
+        DiagnosticsLogStore.record("SecretLab", "Color Vision mode=$mode (ok=${res.isSuccess})")
+        return res
+    }
+
+    suspend fun setFontScale(scale: Float): ShellResult {
+        val safe = scale.coerceIn(0.80f, 1.45f)
+        val res = ShizukuShell.exec("settings put system font_scale $safe")
+        DiagnosticsLogStore.record("SecretLab", "Font scale=$safe (ok=${res.isSuccess})")
+        return res
+    }
+
+    suspend fun launchHiddenLabTarget(target: String): ShellResult {
+        val cmd = when (target) {
+            "easter_egg" -> "am start -n android/com.android.internal.app.PlatLogoActivity 2>&1"
+            "radio_testing" -> "am start -n com.android.phone/.settings.RadioInfo 2>/dev/null || am start -n com.android.settings/.TestingSettings 2>&1"
+            "systemui_tuner" -> "am start -n com.android.systemui/.DemoMode 2>/dev/null || am start -a com.android.settings.action.DEMO_MODE 2>&1"
+            "notif_log" -> "am start -n com.android.settings/.Settings\\\$NotificationStationActivity 2>&1"
+            else -> "am start -n android/com.android.internal.app.PlatLogoActivity 2>&1"
+        }
+        val res = ShizukuShell.exec(cmd)
+        DiagnosticsLogStore.record("SecretLab", "Launched hidden target $target (ok=${res.isSuccess})")
+        return res
+    }
+
+    // ─── EXISTING PUBLIC API (PRESERVED FOR CROSS-MODULE CALLERS) ───────────
 
     suspend fun setDensity(dpi: Int): ShellResult {
         val safe = dpi.coerceIn(220, 720)
@@ -281,8 +499,8 @@ object ShizukuSecretLabEngine {
 
     suspend fun captureLosslessScreenshot(): Pair<Boolean, String> = withContext(Dispatchers.IO) {
         val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val dir = "/sdcard/Pictures/ShizukuPlus"
-        val outPath = "$dir/ShizukuPlus_Cap_$ts.png"
+        val dir = "/sdcard/Pictures/ShizukuXtra"
+        val outPath = "$dir/ShizukuXtra_Cap_$ts.png"
         val res = ShizukuShell.exec("mkdir -p '$dir' && screencap -p '$outPath'")
         DiagnosticsLogStore.record("SecretLab", "Lossless screencap -> $outPath (ok=${res.isSuccess})")
         Pair(res.isSuccess, if (res.isSuccess) outPath else res.combined)
@@ -291,8 +509,8 @@ object ShizukuSecretLabEngine {
     suspend fun recordDiagnosticClip(seconds: Int = 8): Pair<Boolean, String> = withContext(Dispatchers.IO) {
         val safeSec = seconds.coerceIn(3, 30)
         val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val dir = "/sdcard/Movies/ShizukuPlus"
-        val outPath = "$dir/ShizukuPlus_Rec_$ts.mp4"
+        val dir = "/sdcard/Movies/ShizukuXtra"
+        val outPath = "$dir/ShizukuXtra_Rec_$ts.mp4"
         val res = ShizukuShell.exec(
             "mkdir -p '$dir' && screenrecord --time-limit $safeSec '$outPath' 2>&1",
             timeoutMs = (safeSec + 10) * 1000L
@@ -335,6 +553,8 @@ object ShizukuSecretLabEngine {
                 "settings put global heads_up_notifications_enabled 1; " +
                 "settings put global stay_on_while_plugged_in 0; " +
                 "settings put secure accessibility_display_daltonizer_enabled 0; " +
+                "settings put secure accessibility_display_inversion_enabled 0; " +
+                "settings put system font_scale 1.0; " +
                 "settings put system show_touches 0; " +
                 "settings put system pointer_location 0; " +
                 "settings put system show_refresh_rate 0; " +
@@ -345,7 +565,7 @@ object ShizukuSecretLabEngine {
                 "am broadcast -a com.android.systemui.demo -e command exit 2>/dev/null"
         )
         DiagnosticsLogStore.record("SecretLab", "Reset all Secret Lab overrides to Android defaults")
-        "All display, battery, Doze, GPU HUD, Demo Bar, Monochrome & UI overrides restored to stock"
+        "All display, battery, Doze, GPU HUD, Demo Bar, Color, Font & UI overrides restored to stock"
     }
 
     data class LabPreset(

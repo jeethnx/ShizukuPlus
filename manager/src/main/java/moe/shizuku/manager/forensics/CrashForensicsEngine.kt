@@ -122,7 +122,7 @@ object CrashForensicsEngine {
     suspend fun saveTraceToDownloads(tag: String, content: String): Pair<Boolean, String> = withContext(Dispatchers.IO) {
         val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val safeTag = tag.replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val path = "/sdcard/Download/ShizukuPlus_${safeTag}_$ts.txt"
+        val path = "/sdcard/Download/ShizukuXtra_${safeTag}_$ts.txt"
         val res = ShizukuShell.exec(
             "cat << 'SHIZUKU_EOF' > ${ShizukuShell.shellQuote(path)}\n$content\nSHIZUKU_EOF",
             timeoutMs = 8_000L

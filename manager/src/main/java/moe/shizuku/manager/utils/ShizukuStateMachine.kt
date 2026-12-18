@@ -56,7 +56,10 @@ object ShizukuStateMachine {
                     }
                 }
             }
-            listeners.forEach { it(newState) }
+            listeners.forEach { listener ->
+                runCatching { listener(newState) }
+                    .onFailure { Log.w("ShizukuStateMachine", "Listener error on $newState", it) }
+            }
             Log.d("ShizukuStateMachine", newState.toString())
         }
     }

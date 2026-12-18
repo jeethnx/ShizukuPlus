@@ -163,8 +163,8 @@ object AppActivityMonitorEngine {
                 } else {
                     curActPkg = null
                 }
-            } else if (curActPkg != null) {
-                val p = curActPkg!!
+            } else {
+                val p = curActPkg ?: return@forEach
                 if (trimmed.contains("excludeFromRecents=true")) {
                     addHiddenReason(p, "Excluded from Recents (${curActComp ?: "Activity"})")
                     curActComp?.let { hiddenCompByPkg.putIfAbsent(p, it) }
@@ -199,8 +199,8 @@ object AppActivityMonitorEngine {
                 val match = componentRegex.find(trimmed)
                 curWinPkg = match?.groupValues?.getOrNull(1)?.substringBefore("/")
                     ?: Regex("""([a-zA-Z0-9_]+\.[a-zA-Z0-9_.]+)""").find(trimmed)?.groupValues?.getOrNull(1)
-            } else if (curWinPkg != null) {
-                val p = curWinPkg!!
+            } else {
+                val p = curWinPkg ?: return@forEach
                 if (trimmed.contains("ty=APPLICATION_OVERLAY") || trimmed.contains("ty=SYSTEM_ALERT")) {
                     addHiddenReason(p, "Active system overlay window")
                 }
@@ -229,8 +229,8 @@ object AppActivityMonitorEngine {
                     val list = servicesByPkg.getOrPut(pkg) { mutableListOf() }
                     if (list.size < 5 && svcName !in list) list.add(svcName)
                 }
-            } else if (trimmed.contains("isForeground=true") && lastSvcPkg != null) {
-                fgServicePkgs.add(lastSvcPkg!!)
+            } else if (trimmed.contains("isForeground=true")) {
+                lastSvcPkg?.let { fgServicePkgs.add(it) }
             }
         }
 
@@ -584,13 +584,14 @@ object AppActivityMonitorEngine {
             }
         }
         if (pkg.contains('.') && !pkg.startsWith("/")) {
+            val qPkg = ShizukuShell.shellQuote(pkg)
             val services = ShizukuShell.exec(
-                "dumpsys activity services $pkg | grep -E 'ServiceRecord|isForeground|createTime|executingStart' | head -n 25"
+                "dumpsys activity services $qPkg | grep -E 'ServiceRecord|isForeground|createTime|executingStart' | head -n 25"
             ).stdout.trim().ifEmpty { "(none)" }
             val mem = ShizukuShell.exec(
-                "dumpsys meminfo $pkg | grep -E 'TOTAL|Native Heap|Dalvik Heap' | head -n 6"
+                "dumpsys meminfo $qPkg | grep -E 'TOTAL|Native Heap|Dalvik Heap' | head -n 6"
             ).stdout.trim().ifEmpty { "(not in app meminfo)" }
-            val bucket = ShizukuShell.exec("am get-standby-bucket $pkg").stdout.trim().ifEmpty { "unknown" }
+            val bucket = ShizukuShell.exec("am get-standby-bucket $qPkg").stdout.trim().ifEmpty { "unknown" }
             sb.appendLine()
             sb.appendLine("Standby Bucket: $bucket")
             sb.appendLine()
@@ -604,8 +605,10 @@ object AppActivityMonitorEngine {
     }
 
     suspend fun inspectProcessDeep(pid: Int, name: String): String = withContext(Dispatchers.IO) {
+        if (pid <= 0) return@withContext "Invalid PID: $pid"
+        val qName = ShizukuShell.shellQuote("$name (PID $pid)")
         val script = """
-            echo "Process: $name (PID $pid)"
+            echo "Process:" $qName
             echo "Cmdline: $(tr '\0' ' ' < /proc/$pid/cmdline 2>/dev/null || echo '(kernel/unreadable)')"
             echo "Exe: $(readlink /proc/$pid/exe 2>/dev/null || echo 'n/a')"
             echo "SELinux: $(cat /proc/$pid/attr/current 2>/dev/null || echo 'n/a')"

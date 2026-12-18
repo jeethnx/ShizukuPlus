@@ -5,33 +5,18 @@
         android:id="@+id/action_search"
         android:icon="@drawable/ic_search_24"
         android:title="@string/action_search"
-        android:showAsAction="ifRoom"/>
+        android:showAsAction="always" />
 
     <item
         android:id="@+id/action_terminal"
         android:icon="@drawable/ic_terminal_24"
         android:title="@string/home_terminal_title"
-        android:showAsAction="ifRoom"/>
+        android:showAsAction="always" />
 
     <item
-        android:id="@+id/action_settings"
-        android:icon="@drawable/ic_action_settings_24dp"
-        android:title="@string/settings_title"
-        android:showAsAction="ifRoom"/>
-
-    <item
-        android:id="@+id/action_diagnostics"
-        android:title="@string/action_diagnostics"
-        android:showAsAction="never"/>
-
-    <item
-        android:id="@+id/action_stop"
-        android:title="@string/action_stop"
-        android:showAsAction="never"/>
-
-    <item
-        android:id="@+id/action_about"
-        android:title="@string/action_about"
-        android:showAsAction="never"/>
+        android:id="@+id/action_overflow"
+        android:icon="@drawable/ic_more_vert_24"
+        android:title="More options"
+        android:showAsAction="always" />
 
 </menu>

@@ -100,14 +100,20 @@ class AutoStartActivity : AppBarActivity() {
         progressBar.visibility = View.VISIBLE
         summaryText.text = "Scanning BOOT_COMPLETED receivers & JobScheduler…"
         lifecycleScope.launch {
-            val recs = AutoStartManager.loadBootReceivers(applicationContext)
-            val jobs = AutoStartManager.loadScheduledJobs(applicationContext)
-            allReceivers.clear()
-            allReceivers.addAll(recs)
-            allJobs.clear()
-            allJobs.addAll(jobs)
-            progressBar.visibility = View.GONE
-            applyFilter()
+            try {
+                val recs = AutoStartManager.loadBootReceivers(applicationContext)
+                val jobs = AutoStartManager.loadScheduledJobs(applicationContext)
+                if (isFinishing || isDestroyed) return@launch
+                allReceivers.clear()
+                allReceivers.addAll(recs)
+                allJobs.clear()
+                allJobs.addAll(jobs)
+                applyFilter()
+            } finally {
+                if (!isFinishing && !isDestroyed) {
+                    progressBar.visibility = View.GONE
+                }
+            }
         }
     }
 
@@ -153,8 +159,14 @@ class AutoStartActivity : AppBarActivity() {
     private fun toggleReceiver(item: BootReceiverComponent, enable: Boolean) {
         progressBar.visibility = View.VISIBLE
         lifecycleScope.launch {
-            val res = AutoStartManager.setComponentEnabled(applicationContext, item.packageName, item.className, enable)
-            progressBar.visibility = View.GONE
+            val res = try {
+                AutoStartManager.setComponentEnabled(applicationContext, item.packageName, item.className, enable)
+            } finally {
+                if (!isFinishing && !isDestroyed) {
+                    progressBar.visibility = View.GONE
+                }
+            }
+            if (isFinishing || isDestroyed) return@launch
             if (res.isSuccess) {
                 val idx = allReceivers.indexOfFirst { it.packageName == item.packageName && it.className == item.className }
                 if (idx >= 0) {
@@ -219,7 +231,7 @@ class AutoStartActivity : AppBarActivity() {
             holder.bgBtn.visibility = View.GONE
             holder.name.text = "${item.appLabel} · ${item.shortClassName}"
             holder.pkg.text = "${item.packageName}/${item.className}"
-            holder.status.text = if (item.isEnabled) "BOOT AUTO-START ENABLED" else "DISABLED BY SHIZUKU+"
+            holder.status.text = if (item.isEnabled) "BOOT AUTO-START ENABLED" else "DISABLED BY SHIZUKU XTRA"
             holder.status.setTextColor(
                 if (item.isEnabled) resolveAttrColor(androidx.appcompat.R.attr.colorPrimary)
                 else resolveAttrColor(androidx.appcompat.R.attr.colorError)
@@ -261,25 +273,71 @@ class AutoStartActivity : AppBarActivity() {
             holder.detail.text = "Sample job: ${j.sampleJob}"
             holder.badge.text = "${j.jobCount} jobs"
             holder.itemView.setOnClickListener {
-                MaterialAlertDialogBuilder(this@AutoStartActivity)
-                    .setTitle("Cancel Scheduled Jobs?")
-                    .setMessage("Cancel all ${j.jobCount} pending JobScheduler jobs for ${j.appLabel} (${j.packageName})?")
-                    .setPositiveButton("Cancel Jobs") { _, _ ->
-                        progressBar.visibility = View.VISIBLE
-                        lifecycleScope.launch {
-                            val res = AutoStartManager.cancelJobsForPackage(j.packageName)
-                            progressBar.visibility = View.GONE
-                            Toast.makeText(
-                                this@AutoStartActivity,
-                                if (res.isSuccess) "Cancelled jobs for ${j.appLabel}" else res.combined.take(100),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                            reloadAll()
-                        }
-                    }
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .show()
+                showJobsListPopup(j)
             }
+        }
+    }
+
+    private fun showJobsListPopup(summary: ScheduledJobSummary) {
+        val jobs = summary.jobs
+        if (jobs.isEmpty()) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Cancel Scheduled Jobs?")
+                .setMessage("Cancel all ${summary.jobCount} pending JobScheduler jobs for ${summary.appLabel} (${summary.packageName})?")
+                .setPositiveButton("Cancel All") { _, _ -> cancelAllJobs(summary) }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+            return
+        }
+
+        val labels = jobs.map { job ->
+            val shortSvc = job.serviceName.substringAfterLast('.')
+            val detail = if (job.timingHint.isNotBlank()) "\n${job.timingHint}" else ""
+            "#${job.jobId} · $shortSvc\n${job.serviceName}$detail"
+        }.toTypedArray()
+
+        val selected = BooleanArray(jobs.size) { true }
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle("${summary.appLabel} — ${jobs.size} Scheduled Job(s)")
+            .setMultiChoiceItems(labels, selected) { _, which, isChecked ->
+                if (which in selected.indices) selected[which] = isChecked
+            }
+            .setPositiveButton("Cancel Selected") { _, _ ->
+                val chosenIds = jobs.indices.filter { selected[it] }.map { jobs[it].jobId }
+                if (chosenIds.isEmpty()) {
+                    Toast.makeText(this, "No jobs selected to cancel", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                progressBar.visibility = View.VISIBLE
+                lifecycleScope.launch {
+                    val (_, msg) = AutoStartManager.cancelSpecificJobs(summary.packageName, chosenIds)
+                    if (!isFinishing && !isDestroyed) {
+                        progressBar.visibility = View.GONE
+                        Toast.makeText(this@AutoStartActivity, msg, Toast.LENGTH_LONG).show()
+                        reloadAll()
+                    }
+                }
+            }
+            .setNeutralButton("Cancel All (${jobs.size})") { _, _ ->
+                cancelAllJobs(summary)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun cancelAllJobs(summary: ScheduledJobSummary) {
+        progressBar.visibility = View.VISIBLE
+        lifecycleScope.launch {
+            val res = AutoStartManager.cancelJobsForPackage(summary.packageName)
+            if (isFinishing || isDestroyed) return@launch
+            progressBar.visibility = View.GONE
+            Toast.makeText(
+                this@AutoStartActivity,
+                if (res.isSuccess) "Cancelled all jobs for ${summary.appLabel}" else res.combined.take(100),
+                Toast.LENGTH_SHORT
+            ).show()
+            reloadAll()
         }
     }
 }

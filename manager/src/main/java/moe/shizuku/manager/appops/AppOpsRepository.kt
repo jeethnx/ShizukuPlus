@@ -85,8 +85,10 @@ object AppOpsRepository {
     }
 
     suspend fun setAppOp(pkg: String, opName: String, mode: String): ShellResult = withContext(Dispatchers.IO) {
-        val q = ShizukuShell.shellQuote(pkg)
-        val res = ShizukuShell.exec("appops set $q $opName $mode")
+        val qPkg = ShizukuShell.shellQuote(pkg)
+        val qOp = ShizukuShell.shellQuote(opName)
+        val qMode = ShizukuShell.shellQuote(mode)
+        val res = ShizukuShell.exec("appops set $qPkg $qOp $qMode")
         DiagnosticsLogStore.record(TAG, "$pkg · $opName -> $mode (exit=${res.exitCode})")
         res
     }

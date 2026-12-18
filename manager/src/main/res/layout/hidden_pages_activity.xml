@@ -37,18 +37,27 @@
                     android:id="@+id/btn_hidden_dial_code"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
+                    android:layout_marginEnd="4dp"
                     android:layout_weight="1"
-                    android:text="Run Secret Code" />
+                    android:text="Secret Code" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_hidden_custom_component"
                     style="?attr/materialButtonOutlinedStyle"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
+                    android:layout_marginHorizontal="4dp"
                     android:layout_weight="1"
-                    android:text="Launch pkg/cls" />
+                    android:text="pkg/cls" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_hidden_open_launcher"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:text="Launcher" />
             </LinearLayout>
 
             <EditText
@@ -57,7 +66,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:hint="Search hidden page, secret code, or activity…"
+                android:hint="Search hidden page, secret code, setting, or activity…"
                 android:imeOptions="actionSearch"
                 android:inputType="text"
                 android:maxLines="1" />
@@ -90,6 +99,13 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Hidden Pages" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chip_hid_oem_settings"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Hidden Settings" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chip_hid_keys"

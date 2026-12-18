@@ -8,7 +8,7 @@
     android:orientation="vertical"
     app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
-    <!-- DND Controller Card -->
+    <!-- DND & Suite Controls Card -->
     <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -24,7 +24,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="16dp">
+            android:padding="14dp">
 
             <TextView
                 android:id="@+id/nc_dnd_title"
@@ -32,13 +32,13 @@
                 android:layout_height="wrap_content"
                 android:text="@string/nc_dnd_header"
                 android:textColor="?android:textColorPrimary"
-                android:textSize="15sp"
+                android:textSize="14.5sp"
                 android:textStyle="bold" />
 
             <HorizontalScrollView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="6dp"
                 android:scrollbars="none">
 
                 <com.google.android.material.chip.ChipGroup
@@ -78,8 +78,50 @@
                         android:text="@string/nc_dnd_silence" />
                 </com.google.android.material.chip.ChipGroup>
             </HorizontalScrollView>
+
+            <moe.shizuku.manager.widget.FlowButtonLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_nc_compose"
+                    style="@style/Widget.Material3.Button"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:text="Compose / Rewrite" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_nc_policy_suite"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:text="OS Policies" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_nc_clear_custom"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Clear Posted" />
+            </moe.shizuku.manager.widget.FlowButtonLayout>
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
+
+    <!-- Search Bar -->
+    <EditText
+        android:id="@+id/nc_search"
+        style="@style/CapsuleEditText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="8dp"
+        android:hint="Search app, title, body, channel, or status (SILENCED, HIDDEN)…"
+        android:imeOptions="actionSearch"
+        android:inputType="text"
+        android:maxLines="1" />
 
     <!-- View Tabs -->
     <HorizontalScrollView
@@ -87,7 +129,7 @@
         android:layout_height="wrap_content"
         android:clipToPadding="false"
         android:paddingStart="16dp"
-        android:paddingTop="8dp"
+        android:paddingTop="6dp"
         android:paddingEnd="16dp"
         android:paddingBottom="4dp"
         android:scrollbars="none">
@@ -107,6 +149,20 @@
                 android:layout_height="wrap_content"
                 android:checked="true"
                 android:text="@string/nc_tab_active" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/nc_tab_history48"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="48h Log" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/nc_tab_silenced"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Silenced" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/nc_tab_listeners"

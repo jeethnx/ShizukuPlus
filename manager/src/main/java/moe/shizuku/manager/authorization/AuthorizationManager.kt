@@ -20,19 +20,20 @@ object AuthorizationManager {
     private const val MASK_PERMISSION = FLAG_ALLOWED or FLAG_DENIED
 
     private fun getApplications(userId: Int): List<PackageInfo> {
+        val binder = Shizuku.getBinder() ?: return emptyList()
         val data = Parcel.obtain()
         val reply = Parcel.obtain()
         return try {
             data.writeInterfaceToken("moe.shizuku.server.IShizukuService")
             data.writeInt(userId)
-            try {
-                Shizuku.getBinder()!!.transact(ServerConstants.BINDER_TRANSACTION_getApplications, data, reply, 0)
-            } catch (e: Throwable) {
-                throw RuntimeException(e)
-            }
+            binder.transact(ServerConstants.BINDER_TRANSACTION_getApplications, data, reply, 0)
             reply.readException()
             @Suppress("UNCHECKED_CAST")
-            (ParcelableListSlice.CREATOR.createFromParcel(reply) as ParcelableListSlice<PackageInfo>).list!!
+            val slice = ParcelableListSlice.CREATOR.createFromParcel(reply) as? ParcelableListSlice<PackageInfo>
+            slice?.list.orEmpty()
+        } catch (e: Throwable) {
+            LOGGER.w(e, "getApplications($userId) failed")
+            emptyList()
         } finally {
             reply.recycle()
             data.recycle()
@@ -64,10 +65,15 @@ object AuthorizationManager {
     }
 
     fun granted(packageName: String, uid: Int): Boolean {
-        return if (Shizuku.isPreV11()) {
-            ShizukuSystemApis.checkPermission(Manifest.permission.API_V23, packageName, uid / 100000) == PackageManager.PERMISSION_GRANTED
-        } else {
-            (Shizuku.getFlagsForUid(uid, MASK_PERMISSION) and FLAG_ALLOWED) == FLAG_ALLOWED
+        return try {
+            if (Shizuku.isPreV11()) {
+                ShizukuSystemApis.checkPermission(Manifest.permission.API_V23, packageName, uid / 100000) == PackageManager.PERMISSION_GRANTED
+            } else {
+                (Shizuku.getFlagsForUid(uid, MASK_PERMISSION) and FLAG_ALLOWED) == FLAG_ALLOWED
+            }
+        } catch (e: Throwable) {
+            LOGGER.w(e, "granted($packageName) failed")
+            false
         }
     }
 

@@ -427,7 +427,7 @@ class CertLabActivity : AppBarActivity() {
                                 sock.startHandshake()
                                 val reader = BufferedReader(InputStreamReader(sock.inputStream))
                                 val reqLine = reader.readLine().orEmpty()
-                                val body = """{"status":"ok","server":"Shizuku+ Cert Lab Loopback TLS","cert":"${bundle.commonName}","protocol":"${sock.session.protocol}","cipher":"${sock.session.cipherSuite}","request":"$reqLine"}"""
+                                val body = """{"status":"ok","server":"Shizuku Xtra Cert Lab Loopback TLS","cert":"${bundle.commonName}","protocol":"${sock.session.protocol}","cipher":"${sock.session.cipherSuite}","request":"$reqLine"}"""
                                 val resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.toByteArray().size}\r\nConnection: close\r\n\r\n$body"
                                 sock.outputStream.write(resp.toByteArray())
                                 sock.outputStream.flush()
@@ -688,7 +688,7 @@ class CertLabActivity : AppBarActivity() {
     private fun wireSmimeActions() {
         findViewById<MaterialButton>(R.id.btn_lab_smime_encrypt).setOnClickListener {
             val b = selectedBundle() ?: return@setOnClickListener
-            val msgText = smimeMessage.text.toString().ifBlank { "Shizuku+ Secure Payload" }
+            val msgText = smimeMessage.text.toString().ifBlank { "Shizuku Xtra Secure Payload" }
             progress.visibility = View.VISIBLE
             lifecycleScope.launch {
                 val (_, msg) = CertCreatorEngine.encryptDecryptWithBundle(applicationContext, b.id, msgText)
@@ -699,7 +699,7 @@ class CertLabActivity : AppBarActivity() {
 
         findViewById<MaterialButton>(R.id.btn_lab_smime_sign).setOnClickListener {
             val b = selectedBundle() ?: return@setOnClickListener
-            val msgText = smimeMessage.text.toString().ifBlank { "Shizuku+ Secure Document" }
+            val msgText = smimeMessage.text.toString().ifBlank { "Shizuku Xtra Secure Document" }
             progress.visibility = View.VISIBLE
             lifecycleScope.launch {
                 val (_, msg) = CertCreatorEngine.signPayloadWithBundle(applicationContext, b.id, msgText.toByteArray())
@@ -715,7 +715,7 @@ class CertLabActivity : AppBarActivity() {
         findViewById<MaterialButton>(R.id.btn_lab_issue_tsa_ocsp).setOnClickListener {
             val b = selectedBundle() ?: return@setOnClickListener
             val serial = ocspSerial.text.toString().trim()
-            val data = ocspData.text.toString().ifBlank { "Shizuku+ Checkpoint" }
+            val data = ocspData.text.toString().ifBlank { "Shizuku Xtra Checkpoint" }
             val status = when (ocspStatusSpinner.selectedItemPosition) {
                 1 -> "REVOKED"
                 2 -> "UNKNOWN"

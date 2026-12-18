@@ -3,11 +3,11 @@ _UID=$(id -u 2>/dev/null || echo 2000)
 
 case "$1" in
   -v|--version)
-    echo "Shizuku+ rish 13.7.0 (uid $_UID)"
+    echo "Shizuku Xtra rish 13.7.0 (uid $_UID)"
     exit 0
     ;;
   -h|--help)
-    echo "Shizuku+ rish (Remote Interactive Shell)"
+    echo "Shizuku Xtra rish (Remote Interactive Shell)"
     echo "Usage:"
     echo "  rish                  Start interactive privileged shell"
     echo "  rish -c \"<command>\"   Execute command with Shizuku privilege"
@@ -41,7 +41,7 @@ if [ ! -f "$DEX" ] && [ -f "/data/local/tmp/rish_shizuku.dex" ]; then
 fi
 
 if [ ! -f "$DEX" ]; then
-  echo "Cannot find $DEX, please check the tutorial in Shizuku+ app" >&2
+  echo "Cannot find $DEX, please check the tutorial in Shizuku Xtra app" >&2
   exit 1
 fi
 

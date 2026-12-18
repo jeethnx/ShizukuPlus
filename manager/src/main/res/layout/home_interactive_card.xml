@@ -39,6 +39,18 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:duplicateParentState="true" />
+
+            <TextView
+                android:id="@+id/experimental_badge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:letterSpacing="0.06"
+                android:text="experimental"
+                android:textColor="?colorPrimary"
+                android:textSize="10.5sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
         </LinearLayout>
 
         <com.google.android.material.materialswitch.MaterialSwitch
@@ -93,14 +105,12 @@
             app:labelBehavior="gone" />
     </LinearLayout>
 
-    <!-- Optional inline Action buttons row -->
-    <LinearLayout
+    <!-- Optional inline Action buttons row (auto-wraps cleanly in 2-col unfolded grid so nothing clips) -->
+    <moe.shizuku.manager.widget.FlowButtonLayout
         android:id="@+id/card_action_row"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/home_icon_padding"
         android:layout_marginTop="10dp"
-        android:orientation="horizontal"
         android:visibility="gone">
 
         <com.google.android.material.button.MaterialButton
@@ -108,6 +118,10 @@
             style="?attr/materialButtonStyle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:maxLines="1"
             android:minWidth="0dp"
             android:minHeight="36dp"
             android:paddingHorizontal="14dp"
@@ -119,12 +133,30 @@
             style="?attr/materialButtonOutlinedStyle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:ellipsize="end"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:maxLines="1"
             android:minWidth="0dp"
             android:minHeight="36dp"
             android:paddingHorizontal="14dp"
             android:textSize="12sp"
             android:visibility="gone" />
-    </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/card_tertiary_btn"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:maxLines="1"
+            android:minWidth="0dp"
+            android:minHeight="36dp"
+            android:paddingHorizontal="12dp"
+            android:textSize="12sp"
+            android:visibility="gone" />
+    </moe.shizuku.manager.widget.FlowButtonLayout>
 
 </LinearLayout>

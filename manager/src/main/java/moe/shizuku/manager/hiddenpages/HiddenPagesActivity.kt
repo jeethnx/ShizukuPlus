@@ -46,6 +46,7 @@ class HiddenPagesActivity : AppBarActivity() {
 
     private var cachedSecretCodes: List<HiddenPageEntry>? = null
     private var cachedHiddenPages: List<HiddenPageEntry>? = null
+    private var cachedHiddenSettings: List<HiddenPageEntry>? = null
     private var cachedRestricted: List<HiddenPageEntry>? = null
     private var cachedAllActivities: List<HiddenPageEntry>? = null
     private var searchQuery = ""
@@ -71,6 +72,9 @@ class HiddenPagesActivity : AppBarActivity() {
 
         btnDialCode.setOnClickListener { showCustomSecretCodeDialog() }
         btnCustomComp.setOnClickListener { showCustomComponentDialog() }
+        findViewById<MaterialButton>(R.id.btn_hidden_open_launcher).setOnClickListener {
+            startActivity(android.content.Intent(this, moe.shizuku.manager.activitylauncher.ActivityLauncherActivity::class.java))
+        }
 
         searchInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -133,6 +137,27 @@ class HiddenPagesActivity : AppBarActivity() {
                             currentSource = list
                             val autoCount = list.count { it.isAutoDiscovered }
                             summaryText.text = "${profile.shortBadge}\n$autoCount OEM/engineering hidden screens auto-discovered (${list.size} total)"
+                            applyFilter()
+                        }
+                    }
+                }
+            }
+            R.id.chip_hid_oem_settings -> {
+                val cached = cachedHiddenSettings
+                if (cached != null) {
+                    currentSource = cached
+                    summaryText.text = "${profile.shortBadge}\n${cached.size} hidden OEM & system settings discovered · Tap any to edit"
+                    applyFilter()
+                } else {
+                    progress.visibility = View.VISIBLE
+                    summaryText.text = "${profile.shortBadge}\nScanning global, secure & system namespaces for hidden OEM settings…"
+                    lifecycleScope.launch {
+                        val list = HiddenPagesEngine.discoverHiddenDeviceSettings()
+                        cachedHiddenSettings = list
+                        progress.visibility = View.GONE
+                        if (activeTabId == R.id.chip_hid_oem_settings) {
+                            currentSource = list
+                            summaryText.text = "${profile.shortBadge}\n${list.size} hidden OEM & system settings discovered · Tap any to edit"
                             applyFilter()
                         }
                     }
@@ -347,12 +372,114 @@ class HiddenPagesActivity : AppBarActivity() {
                 }
             )
             holder.card.setOnClickListener {
+                if (item.type == HiddenEntryType.OEM_SETTING && item.settingNamespace != null && item.settingKey != null) {
+                    showEditHiddenSettingDialog(item)
+                    return@setOnClickListener
+                }
                 lifecycleScope.launch {
                     val (_, msg) = HiddenPagesEngine.launchEntry(item)
                     Toast.makeText(this@HiddenPagesActivity, msg, Toast.LENGTH_SHORT).show()
                 }
             }
+            holder.card.setOnLongClickListener {
+                val comp = item.component
+                if (!comp.isNullOrBlank() && comp.contains("/")) {
+                    val pkg = comp.substringBefore("/")
+                    val cls = comp.substringAfter("/")
+                    val options = arrayOf(
+                        "Launch Directly via Shizuku",
+                        "Pin Home Screen Shortcut (Shizuku Direct)",
+                        "Open Package in Activity Launcher",
+                        "Copy Component Name"
+                    )
+                    MaterialAlertDialogBuilder(this@HiddenPagesActivity)
+                        .setTitle(item.title)
+                        .setItems(options) { _, which ->
+                            when (which) {
+                                0 -> lifecycleScope.launch {
+                                    val (_, msg) = HiddenPagesEngine.launchEntry(item)
+                                    Toast.makeText(this@HiddenPagesActivity, msg, Toast.LENGTH_SHORT).show()
+                                }
+                                1 -> {
+                                    val entry = moe.shizuku.manager.activitylauncher.ActivityEntry(
+                                        packageName = pkg,
+                                        className = if (cls.startsWith(".")) "$pkg$cls" else cls,
+                                        shortName = cls.substringAfterLast('.'),
+                                        label = item.title,
+                                        exported = !item.isRestricted,
+                                        enabled = true,
+                                        permission = null,
+                                        isLauncherMain = false
+                                    )
+                                    val (_, msg) = moe.shizuku.manager.activitylauncher.ActivityLauncherEngine.pinHomeShortcut(
+                                        this@HiddenPagesActivity,
+                                        entry,
+                                        item.title
+                                    )
+                                    Toast.makeText(this@HiddenPagesActivity, msg, Toast.LENGTH_LONG).show()
+                                }
+                                2 -> {
+                                    startActivity(
+                                        android.content.Intent(
+                                            this@HiddenPagesActivity,
+                                            moe.shizuku.manager.activitylauncher.ActivityLauncherActivity::class.java
+                                        ).putExtra(
+                                            moe.shizuku.manager.activitylauncher.ActivityLauncherActivity.EXTRA_INITIAL_QUERY,
+                                            pkg
+                                        )
+                                    )
+                                }
+                                3 -> {
+                                    val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    cm.setPrimaryClip(android.content.ClipData.newPlainText("Component", comp))
+                                    Toast.makeText(this@HiddenPagesActivity, "Copied $comp", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
+                        .show()
+                    true
+                } else {
+                    false
+                }
+            }
         }
+    }
+
+    private fun showEditHiddenSettingDialog(item: HiddenPageEntry) {
+        val ns = item.settingNamespace ?: return
+        val key = item.settingKey ?: return
+        val input = EditText(this).apply {
+            setText(item.settingValue.orEmpty())
+            hint = "New value (leave empty to delete)"
+            maxLines = 2
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), 0)
+            addView(input)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("[$ns] $key")
+            .setMessage("Current value: ${item.settingValue.orEmpty().ifBlank { "(empty)" }}\n\nEdit carefully — writes directly via Shizuku.")
+            .setView(box)
+            .setPositiveButton("Apply") { _, _ ->
+                val newVal = input.text.toString().trim()
+                lifecycleScope.launch {
+                    val (ok, msg) = HiddenPagesEngine.updateHiddenSetting(ns, key, newVal)
+                    Toast.makeText(this@HiddenPagesActivity, msg, Toast.LENGTH_LONG).show()
+                    if (ok) {
+                        cachedHiddenSettings = null
+                        loadActiveTab()
+                    }
+                }
+            }
+            .setNeutralButton("Copy Key") { _, _ ->
+                val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Setting", "settings get $ns $key"))
+                Toast.makeText(this, "Copied command", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun resolveAttrColor(attr: Int): Int {

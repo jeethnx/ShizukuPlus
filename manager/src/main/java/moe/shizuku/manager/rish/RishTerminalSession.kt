@@ -8,6 +8,7 @@ import android.system.Os
 import android.text.SpannableStringBuilder
 import android.util.Log
 import androidx.lifecycle.Observer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +32,7 @@ import java.io.FileDescriptor
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.OutputStream
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -95,6 +97,8 @@ class RishTerminalSession(
         private set
 
     private val closed = AtomicBoolean(false)
+    private val shellReady = AtomicBoolean(false)
+    private val pendingCommands = ConcurrentLinkedQueue<String>()
     private var stdinStream: OutputStream? = null
     private var rishStdinFd: FileDescriptor? = null
     private var rishStdoutFd: FileDescriptor? = null
@@ -162,8 +166,14 @@ class RishTerminalSession(
 
     fun start() {
         if (closed.get()) return
+        if (ShizukuSettings.isEmergencyKillSwitchActive()) {
+            appendOutput("\r\n\u001B[31m[blocked] Emergency Kill Switch is active — open Revival Options to resume.\u001B[0m\r\n")
+            updateState(State.ERROR, "Kill Switch Active")
+            return
+        }
         connectJob?.cancel()
         cleanupTransport()
+        shellReady.set(false)
         synchronized(localLineBuffer) { localLineBuffer.clear() }
         connectJob = scope.launch {
             updateState(State.CONNECTING, "Connecting…")
@@ -174,6 +184,8 @@ class RishTerminalSession(
                     Mode.ADB_CUSTOM -> startDirectAdb(customHost ?: "127.0.0.1", customPort)
                     Mode.ROOT -> startRootShell()
                 }
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (t: Throwable) {
                 if (!closed.get()) {
                     Log.w(TAG, "Session $id failed", t)
@@ -285,6 +297,9 @@ class RishTerminalSession(
                 "[ -f '${ShellToolkitEngine.HOME_DIR}/.bashrc' ] && . '${ShellToolkitEngine.HOME_DIR}/.bashrc'; " +
                 "export PS1=\$'\\x01\\r\\x01\\x1b]7;\${PWD}\\x07\\x01${promptChar} '; clear\r"
             sendRawBytes(initCmd.toByteArray(Charsets.UTF_8))
+            kotlinx.coroutines.delay(140L)
+            shellReady.set(true)
+            flushPendingCommands()
         }
 
         scope.launch {
@@ -329,6 +344,8 @@ class RishTerminalSession(
         stdinStream = ParcelFileDescriptor.AutoCloseOutputStream(proc.outputStream)
         updateState(State.CONNECTED, "rish · $role (uid $uid)")
         appendOutput("${if (uid == 0) "#" else "$"} ")
+        shellReady.set(true)
+        flushPendingCommands()
 
         scope.launch {
             readStream(ParcelFileDescriptor.AutoCloseInputStream(proc.inputStream))
@@ -427,6 +444,9 @@ class RishTerminalSession(
                 "[ -f '${ShellToolkitEngine.HOME_DIR}/.bashrc' ] && . '${ShellToolkitEngine.HOME_DIR}/.bashrc'; " +
                 "export PS1=\$'\\x01\\r\\x01\\x1b]7;\${PWD}\\x07\\x01\$ '; clear\r"
             sendRawBytes(initCmd.toByteArray(Charsets.UTF_8))
+            kotlinx.coroutines.delay(140L)
+            shellReady.set(true)
+            flushPendingCommands()
         }
     }
 
@@ -439,6 +459,8 @@ class RishTerminalSession(
         stdinStream = proc.outputStream
         updateState(State.CONNECTED, "root · su (uid 0)")
         appendOutput("# ")
+        shellReady.set(true)
+        flushPendingCommands()
 
         scope.launch {
             readStream(proc.inputStream)
@@ -470,10 +492,10 @@ class RishTerminalSession(
         val trimmed = rawLine.trim()
         when (trimmed) {
             ":privs", "privs" -> return "id && echo \"SELinux: \$(getenforce 2>/dev/null)\" && echo \"Shizuku PID: \$(pidof shizuku_server 2>/dev/null || echo active)\""
-            ":ports" -> return "ss -tulpn 2>/dev/null || netstat -tulpn 2>/dev/null || cat /proc/net/tcp /proc/net/tcp6"
+            ":ports" -> return "shz-sockets 45 2>/dev/null || '${ShellToolkitEngine.BIN_DIR}/shz-bridge' sockets 45"
             ":fw" -> return "cmd netpolicy get restrict-background && cmd netpolicy list restrict-background-blacklist"
             ":top" -> return "ps -A -o PID,USER,RSS,NAME | sort -k3 -nr | head -n 25"
-            ":help" -> return "echo 'Shizuku+ Terminal shortcuts: :privs | :ports | :fw | :top | adb shell <cmd> | adb install/uninstall | adb tcpip/usb'"
+            ":help" -> return "echo 'ShizukuXtra Terminal shortcuts: :privs | :ports | :fw | :top | shz-sockets | adb shell <cmd> | adb install/uninstall | adb tcpip/usb'"
         }
         if (!trimmed.startsWith("adb ")) return rawLine
 
@@ -541,6 +563,21 @@ class RishTerminalSession(
     }
 
     fun sendCommand(rawCommand: String) {
+        if (!shellReady.get()) {
+            pendingCommands.add(rawCommand)
+            return
+        }
+        dispatchReadyCommand(rawCommand)
+    }
+
+    private fun flushPendingCommands() {
+        while (true) {
+            val next = pendingCommands.poll() ?: break
+            dispatchReadyCommand(next)
+        }
+    }
+
+    private fun dispatchReadyCommand(rawCommand: String) {
         val translated = translateAdbCommand(rawCommand)
         if (!isNativePty) {
             appendOutput("$rawCommand\r\n")

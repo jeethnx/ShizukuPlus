@@ -11,6 +11,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.adb.WadbAutoFetcher
 import moe.shizuku.manager.starter.Starter
 import moe.shizuku.manager.tools.PrivilegeEscalator
@@ -39,6 +40,15 @@ class ShizukuStartTileService : TileService() {
     override fun onClick() {
         super.onClick()
         unlockAndRun {
+            if (ShizukuSettings.isEmergencyKillSwitchActive()) {
+                refreshTile()
+                Toast.makeText(
+                    applicationContext,
+                    "Kill Switch active — open Revival Options in Shizuku Xtra first",
+                    Toast.LENGTH_LONG
+                ).show()
+                return@unlockAndRun
+            }
             val tile = qsTile
             val running = ShizukuStateMachine.isRunning() && runCatching { Shizuku.pingBinder() }.getOrDefault(false)
             if (running) {
@@ -47,7 +57,7 @@ class ShizukuStartTileService : TileService() {
                     refreshTile()
                     Toast.makeText(
                         applicationContext,
-                        "Shizuku+ Online · ${rep.tierLabel}",
+                        "Shizuku Xtra Online · ${rep.tierLabel}",
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -91,7 +101,7 @@ class ShizukuStartTileService : TileService() {
                 refreshTile()
                 Toast.makeText(
                     applicationContext,
-                    if (started) "Shizuku+ launched in background" else "Could not start Shizuku+ (check Wireless Debugging or Root)",
+                    if (started) "Shizuku Xtra launched in background" else "Could not start Shizuku Xtra (check Wireless Debugging or Root)",
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -100,6 +110,14 @@ class ShizukuStartTileService : TileService() {
 
     private fun refreshTile() {
         val tile = qsTile ?: return
+        if (ShizukuSettings.isEmergencyKillSwitchActive()) {
+            tile.state = Tile.STATE_UNAVAILABLE
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                tile.subtitle = "Halted (Kill Switch)"
+            }
+            tile.updateTile()
+            return
+        }
         val running = ShizukuShell.isAvailable()
         tile.state = if (running) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

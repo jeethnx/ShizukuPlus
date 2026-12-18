@@ -19,20 +19,21 @@ object SnackbarHelper {
         action: (() -> Unit)? = null,
         onDismiss: ((event: Int) -> Unit)? = null
     ) {
-        snackbar = Snackbar.make(view, msg, duration)
+        val bar = Snackbar.make(view, msg, duration)
             .setDuration(duration)
         if (action != null) {
-            snackbar!!.setAction(actionText ?: context.getString(android.R.string.ok)) { action() }
+            bar.setAction(actionText ?: context.getString(android.R.string.ok)) { action() }
         }
         if (onDismiss != null) {
-            snackbar!!.addCallback(object : Snackbar.Callback() {
+            bar.addCallback(object : Snackbar.Callback() {
                 override fun onDismissed(transientBottomBar: Snackbar?, event: Int) {
                     onDismiss(event)
                 }
             })
         }
-        ThemeHelper.applySnackbarTheme(context, snackbar!!)
-        snackbar!!.show()
+        snackbar = bar
+        ThemeHelper.applySnackbarTheme(context, bar)
+        bar.show()
     }
 
     fun dismiss() {

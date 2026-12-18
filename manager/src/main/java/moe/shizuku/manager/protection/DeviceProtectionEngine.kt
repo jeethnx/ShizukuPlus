@@ -7,6 +7,9 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.view.inputmethod.InputMethodManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.firewall.FirewallManager
@@ -74,7 +77,7 @@ data class ProtectionSnapshot(
 )
 
 /**
- * In-house Shizuku+ Device Protection & Tracker Blocking engine.
+ * In-house Shizuku Xtra Device Protection & Tracker Blocking engine.
  * Operates natively with Shizuku shell (uid 2000) or root (uid 0) — zero VPN slot required.
  */
 object DeviceProtectionEngine {
@@ -146,6 +149,9 @@ object DeviceProtectionEngine {
 
     suspend fun setCustomPrivateDns(hostname: String): ShellResult {
         val clean = hostname.trim()
+        if (clean.isEmpty() || !Regex("^[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$").matches(clean)) {
+            return ShellResult(-1, "", "Invalid DoT hostname (example: dns.quad9.net)")
+        }
         val quoted = ShizukuShell.shellQuote(clean)
         val res = ShizukuShell.exec("settings put global private_dns_mode hostname && settings put global private_dns_specifier $quoted")
         DiagnosticsLogStore.record("Protection", "Custom Private DNS -> $clean (exit=${res.exitCode})")
@@ -395,6 +401,23 @@ object DeviceProtectionEngine {
                 ?: emptyList()
             val activeA11yPkgs = activeA11y.map { it.substringBefore("/") }.toSet()
 
+            val notifListenersRaw = ShizukuShell.exec("settings get secure enabled_notification_listeners").stdout.trim()
+            val notifListenerPkgs = notifListenersRaw
+                .takeIf { it.isNotEmpty() && it != "null" }
+                ?.split(":")
+                ?.map { it.trim().substringBefore("/") }
+                ?.filter { it.isNotEmpty() }
+                ?.toSet()
+                ?: emptySet()
+
+            // Cross-check active outbound sockets against synced malware/C2/stalkerware intelligence
+            val activeMalwarePkgs = runCatching {
+                LiveTrackerMonitor.pollLiveConnections(context)
+                    .filter { it.verdict?.isMalware == true }
+                    .map { it.packageName }
+                    .toSet()
+            }.getOrDefault(emptySet())
+
             val deviceAdminsRaw = ShizukuShell.exec(
                 "cmd device_policy list-owners 2>/dev/null; dumpsys device_policy 2>/dev/null | sed -n '/Enabled Device Admins/,/mPassword/p'"
             ).stdout
@@ -422,9 +445,17 @@ object DeviceProtectionEngine {
                 val flags = mutableListOf<String>()
                 var score = 0
 
+                if (pkg in activeMalwarePkgs) {
+                    flags.add("Active Malware/C2 Connection")
+                    score += 8
+                }
                 if (pkg in activeA11yPkgs) {
                     flags.add("Active Accessibility Service")
                     score += 4
+                }
+                if (pkg in notifListenerPkgs) {
+                    flags.add("Notification Listener (OTP/Msg Access)")
+                    score += 3
                 }
                 if (deviceAdminsRaw.contains(pkg)) {
                     flags.add("Device Admin")
@@ -468,6 +499,12 @@ object DeviceProtectionEngine {
                 if (isSideloaded && (appInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
                     flags.add("Debuggable Sideload")
                     score += 2
+                }
+
+                // Cleartext HTTP permitted on a sideloaded app with sensitive flags
+                if (isSideloaded && flags.isNotEmpty() && (appInfo.flags and ApplicationInfo.FLAG_USES_CLEARTEXT_TRAFFIC) != 0) {
+                    flags.add("Cleartext HTTP Allowed")
+                    score += 1
                 }
 
                 // Dropper + Overlay combo (banking trojan / clickjacking pattern)
@@ -643,22 +680,58 @@ object DeviceProtectionEngine {
     }
 
     /**
-     * Scans /data/local/tmp for suspicious executable binaries or drop scripts.
+     * Scans /data/local/tmp for suspicious executable binaries or drop scripts,
+     * excluding Shizuku Xtra's own CLI bridge wrappers and Android Studio debug tooling.
      */
     suspend fun scanSuspiciousTmpBinaries(): List<String> = withContext(Dispatchers.IO) {
+        val knownSafeNames = setOf(
+            "shizuku", "shizuku_starter", "plus", "xtra", "rish", "rish_shizuku.dex",
+            "su", "sudo", "lldb-server", "start_lldb_server.sh", "perfd"
+        )
         val out = ShizukuShell.exec("ls -la /data/local/tmp 2>/dev/null").stdout
         out.lineSequence()
             .map { it.trim() }
             .filter { line ->
-                line.isNotEmpty() &&
-                    !line.startsWith("total") &&
-                    !line.endsWith(" .") &&
-                    !line.endsWith(" ..") &&
-                    !line.contains("shizuku") &&
-                    (line.startsWith("-rwx") || line.contains(".sh") || line.contains(".apk") || line.contains(".dex"))
+                if (line.isEmpty() || line.startsWith("total") || line.endsWith(" .") || line.endsWith(" ..")) {
+                    return@filter false
+                }
+                val fileName = line.substringAfterLast(' ').lowercase()
+                if (fileName in knownSafeNames ||
+                    fileName.contains("shizuku") ||
+                    fileName.startsWith("shz-") ||
+                    fileName.startsWith("lldb")
+                ) {
+                    return@filter false
+                }
+                line.startsWith("-rwx") || line.contains(".sh") || line.contains(".apk") || line.contains(".dex")
             }
             .take(25)
             .toList()
+    }
+
+    /**
+     * Safely removes confirmed suspicious file names inside /data/local/tmp (rejects path traversal and Shizuku files).
+     */
+    suspend fun cleanSuspiciousTmpBinaries(rawLsLines: List<String>): Pair<Int, Int> = withContext(Dispatchers.IO) {
+        val protectedNames = setOf(
+            "shizuku", "shizuku_starter", "plus", "xtra", "rish", "rish_shizuku.dex",
+            "su", "sudo", "lldb-server", "start_lldb_server.sh", "perfd"
+        )
+        val fileNames = rawLsLines.mapNotNull { line ->
+            val name = line.trim().substringAfterLast(' ').trim()
+            if (name.isEmpty() || name.contains("/") || name == "." || name == ".." ||
+                name.lowercase() in protectedNames || name.lowercase().contains("shizuku") ||
+                name.lowercase().startsWith("shz-") || name.lowercase().startsWith("lldb")
+            ) null else name
+        }.distinct()
+
+        var removed = 0
+        for (name in fileNames) {
+            val res = ShizukuShell.exec("rm -f /data/local/tmp/${ShizukuShell.shellQuote(name)}")
+            if (res.isSuccess) removed++
+        }
+        DiagnosticsLogStore.record("SecurityAudit", "Cleaned $removed/${fileNames.size} suspicious /data/local/tmp binaries")
+        removed to fileNames.size
     }
 
     data class NetworkSecuritySnapshot(
@@ -829,20 +902,24 @@ object DeviceProtectionEngine {
             "Cloudflare Security" to "security.cloudflare-dns.com",
             "Cloudflare 1.1.1.1" to "one.one.one.one"
         )
-        val results = candidates.map { (name, host) ->
-            val t0 = System.nanoTime()
-            val ok = runCatching {
-                java.net.Socket().use { s ->
-                    s.connect(java.net.InetSocketAddress(host, 853), 2200)
-                    true
+        val results = coroutineScope {
+            candidates.map { (name, host) ->
+                async {
+                    val t0 = System.nanoTime()
+                    val ok = runCatching {
+                        java.net.Socket().use { s ->
+                            s.connect(java.net.InetSocketAddress(host, 853), 2000)
+                            true
+                        }
+                    }.getOrDefault(false)
+                    val ms = (System.nanoTime() - t0) / 1_000_000L
+                    Triple(name, host, if (ok) ms else Long.MAX_VALUE)
                 }
-            }.getOrDefault(false)
-            val ms = (System.nanoTime() - t0) / 1_000_000L
-            Triple(name, host, if (ok) ms else Long.MAX_VALUE)
+            }.awaitAll()
         }.sortedBy { it.third }
 
         buildString {
-            appendLine("=== DoT (TCP :853) Latency Benchmark ===")
+            appendLine("=== DoT (TCP :853) Parallel Latency Benchmark ===")
             results.forEachIndexed { idx, (name, host, ms) ->
                 val badge = if (ms == Long.MAX_VALUE) "UNREACHABLE" else "${ms} ms"
                 appendLine("${idx + 1}. $name ($host) -> $badge")
@@ -852,9 +929,11 @@ object DeviceProtectionEngine {
 
     suspend fun flushDnsCache(): String = withContext(Dispatchers.IO) {
         val res = ShizukuShell.exec(
-            "ndc resolver flushdefaultif 2>/dev/null || cmd connectivity airplane-mode 2>/dev/null; settings get global private_dns_mode; settings get global private_dns_specifier"
+            "ndc resolver flushdefaultif 2>/dev/null; cmd connectivity flush-dns 2>/dev/null || true; " +
+                "echo \"Mode: \$(settings get global private_dns_mode 2>/dev/null)\"; " +
+                "echo \"Host: \$(settings get global private_dns_specifier 2>/dev/null)\""
         )
-        DiagnosticsLogStore.record("NetworkSecurity", "Triggered DNS resolver cache flush")
+        DiagnosticsLogStore.record("NetworkSecurity", "Triggered safe DNS resolver cache flush")
         "DNS resolver flush issued (exit ${res.exitCode}):\n${res.stdout.trim()}"
     }
 
@@ -867,16 +946,20 @@ object DeviceProtectionEngine {
             "Cloudflare Security" to "security.cloudflare-dns.com",
             "Cloudflare 1.1.1.1" to "one.one.one.one"
         )
-        val ranked = candidates.map { (name, host) ->
-            val t0 = System.nanoTime()
-            val ok = runCatching {
-                java.net.Socket().use { s ->
-                    s.connect(java.net.InetSocketAddress(host, 853), 2200)
-                    true
+        val ranked = coroutineScope {
+            candidates.map { (name, host) ->
+                async {
+                    val t0 = System.nanoTime()
+                    val ok = runCatching {
+                        java.net.Socket().use { s ->
+                            s.connect(java.net.InetSocketAddress(host, 853), 2000)
+                            true
+                        }
+                    }.getOrDefault(false)
+                    val ms = (System.nanoTime() - t0) / 1_000_000L
+                    Triple(name, host, if (ok) ms else Long.MAX_VALUE)
                 }
-            }.getOrDefault(false)
-            val ms = (System.nanoTime() - t0) / 1_000_000L
-            Triple(name, host, if (ok) ms else Long.MAX_VALUE)
+            }.awaitAll()
         }.sortedBy { it.third }
 
         val winner = ranked.firstOrNull { it.third < Long.MAX_VALUE }
@@ -898,11 +981,16 @@ object DeviceProtectionEngine {
     suspend fun inspectActiveSockets(): String = withContext(Dispatchers.IO) {
         val out = ShizukuShell.exec(
             """
-            if command -v ss >/dev/null 2>&1; then
-                ss -tupn 2>/dev/null | head -n 36
+            _SS=${'$'}(ss -tupn 2>/dev/null)
+            if [ "${'$'}(printf '%s\n' "${'$'}_SS" | grep -c '[0-9]' 2>/dev/null || echo 0)" -gt 0 ]; then
+                printf '%s\n' "${'$'}_SS" | head -n 36
             else
-                echo "=== TCP4/6 ESTAB ==="
-                cat /proc/net/tcp /proc/net/tcp6 2>/dev/null | awk 'NR==1 || $4=="01"' | head -n 30
+                _APK=${'$'}(pm path moe.shizuku.privileged.api 2>/dev/null | head -n 1 | cut -d: -f2 | tr -d '\r')
+                if [ -n "${'$'}_APK" ]; then
+                    TMPDIR=/data/local/tmp CLASSPATH="${'$'}_APK" /system/bin/app_process /system/bin moe.shizuku.manager.rish.ShellBridgeHelper sockets 36
+                else
+                    cat /proc/net/tcp /proc/net/tcp6 2>/dev/null | head -n 30
+                fi
             fi
             """.trimIndent(),
             timeoutMs = 12_000L

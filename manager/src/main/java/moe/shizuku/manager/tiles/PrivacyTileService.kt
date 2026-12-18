@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.antifeatures.AntiFeaturesEngine
 import moe.shizuku.manager.antifeatures.CountermeasureId
 import moe.shizuku.manager.utils.ShizukuShell
@@ -34,8 +35,17 @@ class PrivacyTileService : TileService() {
     override fun onClick() {
         super.onClick()
         unlockAndRun {
+            if (ShizukuSettings.isEmergencyKillSwitchActive()) {
+                refreshTile()
+                Toast.makeText(
+                    applicationContext,
+                    "Kill Switch active — open Revival Options in Shizuku Xtra first",
+                    Toast.LENGTH_LONG
+                ).show()
+                return@unlockAndRun
+            }
             if (!ShizukuShell.isAvailable()) {
-                Toast.makeText(applicationContext, "Shizuku+ is offline", Toast.LENGTH_SHORT).show()
+                Toast.makeText(applicationContext, "Shizuku Xtra is offline", Toast.LENGTH_SHORT).show()
                 return@unlockAndRun
             }
             val nextMute = !sensorsMuted
@@ -54,6 +64,14 @@ class PrivacyTileService : TileService() {
 
     private fun refreshTile() {
         val tile = qsTile ?: return
+        if (ShizukuSettings.isEmergencyKillSwitchActive()) {
+            tile.state = Tile.STATE_UNAVAILABLE
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                tile.subtitle = "Halted (Kill Switch)"
+            }
+            tile.updateTile()
+            return
+        }
         if (!ShizukuShell.isAvailable()) {
             tile.state = Tile.STATE_UNAVAILABLE
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

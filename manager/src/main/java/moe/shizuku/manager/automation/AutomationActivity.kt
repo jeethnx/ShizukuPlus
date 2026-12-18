@@ -319,7 +319,7 @@ class AutomationActivity : AppBarActivity() {
             isChecked = existing?.pinToQuickTile ?: true
         }
         val scriptEdit = EditText(this).apply {
-            hint = "#!/system/bin/sh\necho \"Hello from Shizuku+\""
+            hint = "#!/system/bin/sh\necho \"Hello from Shizuku Xtra\""
             typeface = Typeface.MONOSPACE
             textSize = 12f
             minLines = 7

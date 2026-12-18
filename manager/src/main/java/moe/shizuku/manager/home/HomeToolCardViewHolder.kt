@@ -23,6 +23,7 @@ data class HomeToolCardData(
     val requiresShizukuToOpen: Boolean = true,
     val cardId: Long = -1L,
     val isPinned: Boolean = false,
+    val isExperimental: Boolean = false,
     val onTogglePin: ((Long, String) -> Unit)? = null
 )
 
@@ -59,6 +60,12 @@ class HomeToolCardViewHolder(
         binding.icon.setImageResource(d.iconRes)
         val rawTitle = context.getString(d.titleRes)
         binding.text1.text = if (d.isPinned) "★ $rawTitle" else rawTitle
+        binding.experimentalBadge.visibility = if (d.isExperimental) View.VISIBLE else View.GONE
+        if (moe.shizuku.manager.ShizukuSettings.isEmergencyKillSwitchActive()) {
+            root.isEnabled = true
+            binding.text2.text = "Paused by Kill Switch · Swipe past top for Revival Options"
+            return
+        }
         if (d.requiresShizukuToOpen && !d.isRunning) {
             root.isEnabled = false
             binding.text2.text =
@@ -71,6 +78,10 @@ class HomeToolCardViewHolder(
 
     override fun onClick(v: View) {
         val d = data ?: return
+        if (moe.shizuku.manager.ShizukuSettings.isEmergencyKillSwitchActive()) {
+            Toast.makeText(v.context, "Kill Switch is active — swipe past top for Revival Options", Toast.LENGTH_SHORT).show()
+            return
+        }
         if (d.requiresShizukuToOpen && (!d.isRunning || !ShizukuShell.isAvailable())) {
             Toast.makeText(v.context, R.string.tool_requires_shizuku, Toast.LENGTH_SHORT).show()
             return

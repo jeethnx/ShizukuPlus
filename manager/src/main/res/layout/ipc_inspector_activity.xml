@@ -29,32 +29,36 @@
                 android:layout_height="wrap_content"
                 android:textAppearance="?attr/textAppearanceBodyMedium"
                 android:textColor="?android:textColorPrimary"
-                android:text="Inspecting Android Binder services and Shizuku API consumers…" />
+                android:text="Inspecting Binder services, HAL interfaces, and active service binds…" />
 
-            <LinearLayout
+            <moe.shizuku.manager.widget.FlowButtonLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:orientation="horizontal">
+                android:layout_marginTop="10dp">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_ipc_refresh"
                     style="@style/Widget.Material3.Button.TonalButton"
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
                     android:layout_marginEnd="6dp"
                     android:text="Rescan IPC" />
 
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btn_ipc_revoke_all"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="0dp"
+                    android:id="@+id/btn_ipc_service_call"
+                    style="@style/Widget.Material3.Button"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Revoke All" />
+                    android:layout_marginEnd="6dp"
+                    android:text="Call / Modify Bind" />
 
-            </LinearLayout>
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_ipc_binder_stats"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Binder Stats" />
+            </moe.shizuku.manager.widget.FlowButtonLayout>
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
@@ -65,35 +69,49 @@
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="16dp"
         android:layout_marginTop="10dp"
-        android:hint="Search Binder services, AIDL interfaces, or client apps…"
+        android:hint="Search Binder services, AIDL interfaces, or bound components…"
         android:imeOptions="actionSearch"
         android:inputType="text"
         android:maxLines="1" />
 
-    <com.google.android.material.chip.ChipGroup
-        android:id="@+id/ipc_tabs"
+    <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="16dp"
         android:layout_marginTop="6dp"
-        app:singleSelection="true"
-        app:selectionRequired="true">
+        android:scrollbars="none">
 
-        <com.google.android.material.chip.Chip
-            android:id="@+id/chip_ipc_services"
-            style="@style/Widget.Material3.Chip.Filter"
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/ipc_tabs"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:checked="true"
-            android:text="Binder Services" />
+            app:singleLine="true"
+            app:singleSelection="true"
+            app:selectionRequired="true">
 
-        <com.google.android.material.chip.Chip
-            android:id="@+id/chip_ipc_clients"
-            style="@style/Widget.Material3.Chip.Filter"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Shizuku Clients" />
-    </com.google.android.material.chip.ChipGroup>
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_ipc_services"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:text="Binder Services" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_ipc_active_binds"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Active Binds" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_ipc_hal"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="HAL &amp; Vendor" />
+        </com.google.android.material.chip.ChipGroup>
+    </HorizontalScrollView>
 
     <com.google.android.material.progressindicator.LinearProgressIndicator
         android:id="@+id/ipc_progress"

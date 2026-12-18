@@ -10,8 +10,10 @@ import android.os.IBinder
 import android.util.Log
 import android.widget.Toast
 import androidx.lifecycle.Observer
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.MainActivity
 import moe.shizuku.manager.R
@@ -144,9 +146,12 @@ class AdbPairingService : Service() {
         adbMdns?.stop()
     }
 
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     override fun onDestroy() {
-        super.onDestroy()
+        serviceScope.cancel()
         stopSearch()
+        super.onDestroy()
     }
 
     private fun onStart(): Notification {
@@ -155,7 +160,7 @@ class AdbPairingService : Service() {
     }
 
     private fun onInput(code: String, host: String, port: Int): Notification {
-        GlobalScope.launch(Dispatchers.IO) {
+        serviceScope.launch {
             val key = try {
                 AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getPreferences()), "shizuku")
             } catch (e: Throwable) {
@@ -200,7 +205,7 @@ class AdbPairingService : Service() {
                     .build()
             )
 
-            GlobalScope.launch(Dispatchers.IO) {
+            serviceScope.launch {
                 val autoStarted = WadbAutoFetcher.tryAutoStartInBackground(
                     applicationContext,
                     reason = "post_pairing",

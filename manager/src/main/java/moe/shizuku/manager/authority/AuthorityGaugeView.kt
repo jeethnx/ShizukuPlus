@@ -16,11 +16,10 @@ import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import moe.shizuku.manager.utils.ThemeColors
 import kotlin.math.cos
-import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * Sleek floating Material 3 Telemetry Arc Gauge for Shizuku+ Authority.
+ * Sleek floating Material 3 Telemetry Arc Gauge for Shizuku Xtra Authority.
  * Designed to sit directly on the clean surface background (above the detail card):
  * - Precision outer micro-tick ring
  * - Thick rounded M3 track + glowing gradient active arc
@@ -240,8 +239,8 @@ class AuthorityGaugeView @JvmOverloads constructor(
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val desiredW = dp(300f).toInt()
-        val desiredH = dp(224f).toInt()
+        val desiredW = dp(312f).toInt()
+        val desiredH = dp(256f).toInt()
         setMeasuredDimension(
             resolveSize(desiredW, widthMeasureSpec),
             resolveSize(desiredH, heightMeasureSpec)
@@ -252,10 +251,17 @@ class AuthorityGaugeView @JvmOverloads constructor(
         super.onDraw(canvas)
         if (width == 0 || height == 0) return
 
-        val strokeW = dp(14f)
+        val strokeW = dp(13.5f)
         val cx = width / 2f
-        val radius = (min(width * 0.40f, height * 0.58f) - strokeW).coerceAtLeast(dp(64f))
-        val cy = height * 0.56f
+        val availH = (height - paddingTop - paddingBottom).toFloat().coerceAtLeast(dp(160f))
+        val availW = (width - paddingLeft - paddingRight).toFloat().coerceAtLeast(dp(180f))
+        val cy = paddingTop + availH * 0.57f
+        val outerExtent = kotlin.math.max(strokeW * 1.25f + dp(4f), dp(24f))
+        val topMargin = dp(8f)
+        val maxRadiusTop = cy - paddingTop - outerExtent - topMargin
+        val maxRadiusWidth = availW / 2f - outerExtent - dp(8f)
+        val maxRadiusBottom = (paddingTop + availH - cy - dp(24f)) / 0.68f
+        val radius = minOf(maxRadiusWidth, maxRadiusTop, maxRadiusBottom, dp(102f)).coerceAtLeast(dp(56f))
 
         arcRect.set(cx - radius, cy - radius, cx + radius, cy + radius)
         trackPaint.strokeWidth = strokeW

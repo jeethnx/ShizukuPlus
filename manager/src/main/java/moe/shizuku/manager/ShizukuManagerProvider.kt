@@ -47,7 +47,10 @@ class ShizukuManagerProvider : ShizukuProvider() {
                                 try {
                                     val reply = Bundle()
                                     Shizuku.attachUserService(binder, bundleOf(USER_SERVICE_ARG_TOKEN to token))
-                                    reply!!.putParcelable(EXTRA_BINDER, BinderContainer(Shizuku.getBinder()))
+                                    val serverBinder = Shizuku.getBinder()
+                                    if (serverBinder != null) {
+                                        reply.putParcelable(EXTRA_BINDER, BinderContainer(serverBinder))
+                                    }
                                     reply
                                 } catch (e: Throwable) {
                                     LOGGER.e(e, "attachUserService $token")

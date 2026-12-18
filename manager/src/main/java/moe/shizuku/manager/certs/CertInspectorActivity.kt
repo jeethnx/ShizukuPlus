@@ -440,7 +440,7 @@ class CertInspectorActivity : AppBarActivity() {
             et.text.toString().split(',', ';', ' ').map { it.trim() }.filter { it.isNotEmpty() }
         }
         val spec = CertCreationSpec(
-            commonName = suiteCn.text.toString().trim().ifBlank { "Shizuku+ Cert" },
+            commonName = suiteCn.text.toString().trim().ifBlank { "Shizuku Xtra Cert" },
             organization = suiteOrg.text.toString().trim(),
             organizationalUnit = suiteOu.text.toString().trim(),
             locality = suiteLocality.text.toString().trim(),

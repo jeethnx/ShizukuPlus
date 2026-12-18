@@ -72,7 +72,7 @@ enum class CertKeyAlgorithm(
 
 enum class CertPowerPreset(val label: String, val subtitle: String) {
     SHIZUKU_MASTER_CA(
-        "Shizuku+ Master Root CA (Max Power)",
+        "Shizuku Xtra Master Root CA (Max Power)",
         "Preloaded Master Preset · CA:UNLIMITED + All 9 KeyUsage + All 16 EKUs + anyPolicy"
     ),
     ROOT_CA(
@@ -239,8 +239,8 @@ object CertCreatorEngine {
         val cc = country.trim().uppercase(Locale.US).take(2).ifBlank { "US" }
         return when (preset) {
             CertPowerPreset.SHIZUKU_MASTER_CA -> CertCreationSpec(
-                commonName = cn.ifBlank { "Shizuku+ Master Root CA" },
-                organization = org.ifBlank { "Shizuku+ Security" },
+                commonName = cn.ifBlank { "Shizuku Xtra Master Root CA" },
+                organization = org.ifBlank { "Shizuku Xtra Security" },
                 organizationalUnit = ou.ifBlank { "Authority Suite" },
                 countryCode = cc,
                 validityYears = 10,
@@ -277,8 +277,8 @@ object CertCreatorEngine {
                 p12Password = "shizuku"
             )
             CertPowerPreset.ROOT_CA -> CertCreationSpec(
-                commonName = cn.ifBlank { "Shizuku+ Local Root CA" },
-                organization = org.ifBlank { "Shizuku+ Trust" },
+                commonName = cn.ifBlank { "Shizuku Xtra Local Root CA" },
+                organization = org.ifBlank { "Shizuku Xtra Trust" },
                 organizationalUnit = ou.ifBlank { "Root Authority" },
                 countryCode = cc,
                 validityYears = 20,
@@ -305,8 +305,8 @@ object CertCreatorEngine {
                 p12Password = "shizuku"
             )
             CertPowerPreset.SUBORDINATE_CA -> CertCreationSpec(
-                commonName = cn.ifBlank { "Shizuku+ Intermediate CA" },
-                organization = org.ifBlank { "Shizuku+ Security" },
+                commonName = cn.ifBlank { "Shizuku Xtra Intermediate CA" },
+                organization = org.ifBlank { "Shizuku Xtra Security" },
                 organizationalUnit = ou.ifBlank { "Issuing Authority" },
                 countryCode = cc,
                 validityYears = 5,
@@ -333,7 +333,7 @@ object CertCreatorEngine {
             )
             CertPowerPreset.TLS_SERVER_MITM -> CertCreationSpec(
                 commonName = cn.ifBlank { "localhost" },
-                organization = org.ifBlank { "Shizuku+ TLS" },
+                organization = org.ifBlank { "Shizuku Xtra TLS" },
                 organizationalUnit = ou.ifBlank { "Local HTTPS" },
                 countryCode = cc,
                 validityYears = 2,
@@ -359,8 +359,8 @@ object CertCreatorEngine {
                 p12Password = "shizuku"
             )
             CertPowerPreset.CODE_SIGNING -> CertCreationSpec(
-                commonName = cn.ifBlank { "Shizuku+ APK Signer" },
-                organization = org.ifBlank { "Shizuku+ Dev" },
+                commonName = cn.ifBlank { "Shizuku Xtra APK Signer" },
+                organization = org.ifBlank { "Shizuku Xtra Dev" },
                 organizationalUnit = ou.ifBlank { "Code Signing" },
                 countryCode = cc,
                 validityYears = 25,
@@ -391,8 +391,8 @@ object CertCreatorEngine {
                 p12Password = "shizuku"
             )
             CertPowerPreset.CLIENT_MTLS -> CertCreationSpec(
-                commonName = cn.ifBlank { "Shizuku+ Device Identity" },
-                organization = org.ifBlank { "Shizuku+ VPN" },
+                commonName = cn.ifBlank { "Shizuku Xtra Device Identity" },
+                organization = org.ifBlank { "Shizuku Xtra VPN" },
                 organizationalUnit = ou.ifBlank { "mTLS Identity" },
                 countryCode = cc,
                 validityYears = 5,
@@ -424,8 +424,8 @@ object CertCreatorEngine {
                 p12Password = "shizuku"
             )
             CertPowerPreset.SMIME_DOCUMENT -> CertCreationSpec(
-                commonName = cn.ifBlank { "Shizuku+ S/MIME Identity" },
-                organization = org.ifBlank { "Shizuku+ Mail" },
+                commonName = cn.ifBlank { "Shizuku Xtra S/MIME Identity" },
+                organization = org.ifBlank { "Shizuku Xtra Mail" },
                 organizationalUnit = ou.ifBlank { "Secure Messaging" },
                 countryCode = cc,
                 emailAddress = "security@shizuku.local",
@@ -453,8 +453,8 @@ object CertCreatorEngine {
                 p12Password = "shizuku"
             )
             CertPowerPreset.OCSP_TSA_AUTHORITY -> CertCreationSpec(
-                commonName = cn.ifBlank { "Shizuku+ OCSP & TSA Responder" },
-                organization = org.ifBlank { "Shizuku+ PKI" },
+                commonName = cn.ifBlank { "Shizuku Xtra OCSP & TSA Responder" },
+                organization = org.ifBlank { "Shizuku Xtra PKI" },
                 organizationalUnit = ou.ifBlank { "Validation Services" },
                 countryCode = cc,
                 validityYears = 5,
@@ -480,8 +480,8 @@ object CertCreatorEngine {
                 p12Password = "shizuku"
             )
             CertPowerPreset.MAX_ECC_P521_AUTHORITY -> CertCreationSpec(
-                commonName = cn.ifBlank { "Shizuku+ ECC-521 Sovereign CA" },
-                organization = org.ifBlank { "Shizuku+ Cryptography" },
+                commonName = cn.ifBlank { "Shizuku Xtra ECC-521 Sovereign CA" },
+                organization = org.ifBlank { "Shizuku Xtra Cryptography" },
                 organizationalUnit = ou.ifBlank { "Suite B Max" },
                 countryCode = cc,
                 validityYears = 25,
@@ -570,7 +570,7 @@ object CertCreatorEngine {
             }.time
 
             val subjectDer = buildNameDer(
-                cn = spec.commonName.ifBlank { "Shizuku+ Cert" },
+                cn = spec.commonName.ifBlank { "Shizuku Xtra Cert" },
                 org = spec.organization,
                 ou = spec.organizationalUnit,
                 locality = spec.locality,
@@ -612,7 +612,7 @@ object CertCreatorEngine {
 
             saveBundleToVault(
                 context = context,
-                commonName = spec.commonName.ifBlank { "Shizuku+ Cert" },
+                commonName = spec.commonName.ifBlank { "Shizuku Xtra Cert" },
                 x509 = x509,
                 certDer = certDer,
                 issuerCert = issuerPair?.first,
@@ -714,7 +714,7 @@ object CertCreatorEngine {
     /**
      * Generates a fresh PKCS#10 Certificate Signing Request (PEM) for testing CSR workflows inside Cert Lab.
      */
-    suspend fun generateSampleCsrPem(commonName: String, org: String = "Shizuku+ Lab"): String =
+    suspend fun generateSampleCsrPem(commonName: String, org: String = "Shizuku Xtra Lab"): String =
         withContext(Dispatchers.IO) {
             val kp = KeyPairGenerator.getInstance("EC").apply {
                 initialize(ECGenParameterSpec("secp256r1"), SecureRandom())
@@ -1177,7 +1177,7 @@ object CertCreatorEngine {
             if (!ShizukuShell.isAvailable()) {
                 return@withContext false to "Shizuku offline — files saved locally at ${bundle.crtPemPath}"
             }
-            val pubDir = "/sdcard/Download/ShizukuPlus_Certs"
+            val pubDir = "/sdcard/Download/ShizukuXtra_Certs"
             val crtB64 = Base64.encodeToString(File(bundle.crtPemPath).readBytes(), Base64.NO_WRAP)
             val derB64 = Base64.encodeToString(bundle.derBytes, Base64.NO_WRAP)
             val keyFile = File(bundle.keyPemPath)
@@ -1207,9 +1207,9 @@ object CertCreatorEngine {
                   echo "NEED_ROOT:System CA store requires uid 0 (Root) or a Magisk module. Use 'Install to Android CA Store' for User Trust Store, or export $fileName to Downloads."
                   exit 1
                 fi
-                mkdir -p /data/adb/modules/shizuku_plus_certs/system/etc/security/cacerts
-                printf '%s' '$crtB64' | base64 -d > "/data/adb/modules/shizuku_plus_certs/system/etc/security/cacerts/$fileName"
-                chmod 644 "/data/adb/modules/shizuku_plus_certs/system/etc/security/cacerts/$fileName"
+                mkdir -p /data/adb/modules/shizuku_xtra_certs/system/etc/security/cacerts
+                printf '%s' '$crtB64' | base64 -d > "/data/adb/modules/shizuku_xtra_certs/system/etc/security/cacerts/$fileName"
+                chmod 644 "/data/adb/modules/shizuku_xtra_certs/system/etc/security/cacerts/$fileName"
                 echo "Staged System CA $fileName for Magisk/OverlayFS trust store"
             """.trimIndent()
             val res = ShizukuShell.exec(cmd)

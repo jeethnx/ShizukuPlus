@@ -80,12 +80,6 @@
             android:defaultValue="true" />
 
         <SwitchPreferenceCompat
-            android:key="firewall_auto_block_new_apps"
-            android:title="@string/settings_firewall_auto_block_new"
-            android:summary="@string/settings_firewall_auto_block_new_summary"
-            android:defaultValue="false" />
-
-        <SwitchPreferenceCompat
             android:key="run_connect_automations"
             android:title="@string/settings_run_connect_automations"
             android:summary="@string/settings_run_connect_automations_summary"
@@ -103,11 +97,10 @@
         android:key="category_health_privileges"
         android:title="@string/settings_cat_health_privileges">
 
-        <SwitchPreferenceCompat
-            android:key="auto_heal_enabled"
-            android:title="@string/settings_auto_heal_enabled"
-            android:summary="@string/settings_auto_heal_enabled_summary"
-            android:defaultValue="true" />
+        <Preference
+            android:key="action_emergency_kill_switch"
+            android:title="Emergency Kill Switch"
+            android:summary="Halt all app functions, monitors, workers, firewall/proxy overrides &amp; daemon" />
 
         <moe.shizuku.manager.settings.MaterialSliderPreference
             android:defaultValue="30"
@@ -139,11 +132,6 @@
             android:title="@string/settings_low_power_standby_exempt"
             android:summary="@string/settings_low_power_standby_exempt_summary"
             android:defaultValue="true" />
-
-        <Preference
-            android:key="action_max_shizuku_priority_now"
-            android:title="@string/settings_max_shizuku_priority_now"
-            android:summary="@string/settings_max_shizuku_priority_now_summary" />
 
         <moe.shizuku.manager.settings.MaterialSliderPreference
             android:defaultValue="42"
@@ -184,21 +172,9 @@
             app:sliderValueTo="10000" />
 
         <SwitchPreferenceCompat
-            android:key="auto_block_malware_hits"
-            android:title="@string/settings_auto_block_malware"
-            android:summary="@string/settings_auto_block_malware_summary"
-            android:defaultValue="false" />
-
-        <SwitchPreferenceCompat
             android:key="debloater_hardened_mode"
             android:title="@string/settings_debloater_hardened"
             android:summary="@string/settings_debloater_hardened_summary"
-            android:defaultValue="true" />
-
-        <SwitchPreferenceCompat
-            android:key="hardware_vault_encryption"
-            android:title="@string/settings_hardware_vault"
-            android:summary="@string/settings_hardware_vault_summary"
             android:defaultValue="true" />
 
         <SwitchPreferenceCompat
@@ -312,6 +288,35 @@
             android:summary="@string/settings_black_night_theme_summary"
             android:title="@string/settings_black_night_theme" />
 
+        <Preference
+            android:key="action_manage_home_sections"
+            android:title="Home Sections"
+            android:summary="Choose which Home sections appear and expand collapsed groups" />
+
+        <SwitchPreferenceCompat
+            android:key="keep_screen_on_in_app"
+            android:title="@string/settings_keep_screen_on_title"
+            android:summary="@string/settings_keep_screen_on_summary"
+            android:defaultValue="false" />
+
+        <SwitchPreferenceCompat
+            android:key="active_overrides_drawer_enabled"
+            android:title="@string/settings_active_overrides_drawer_title"
+            android:summary="@string/settings_active_overrides_drawer_summary"
+            android:defaultValue="false" />
+
+        <SwitchPreferenceCompat
+            android:key="confirm_destructive_actions"
+            android:defaultValue="true"
+            android:title="Confirm Destructive Actions"
+            android:summary="Ask before factory resets, function resets, or system override wipes" />
+
+        <SwitchPreferenceCompat
+            android:key="app_haptic_feedback"
+            android:defaultValue="true"
+            android:title="App Haptic Feedback"
+            android:summary="Subtle tactile feedback on buttons, section headers, and controls" />
+
     </PreferenceCategory>
 
     <PreferenceCategory
@@ -332,162 +337,6 @@
         <Preference
             android:key="translation"
             android:title="@string/settings_translation" />
-
-    </PreferenceCategory>
-
-    <PreferenceCategory
-        android:key="category_system_tweaks"
-        android:title="@string/settings_cat_system_tweaks">
-
-        <SwitchPreferenceCompat
-            android:key="phantom_killer_disabled"
-            android:title="@string/settings_phantom_killer_disabled"
-            android:summary="@string/settings_phantom_killer_disabled_summary"
-            android:defaultValue="false" />
-
-        <moe.shizuku.manager.settings.MaterialSliderPreference
-            android:defaultValue="1.0"
-            android:key="system_animation_scale"
-            android:summary="Global window, transition, and animator speed multiplier"
-            android:title="@string/settings_system_animation_scale"
-            app:sliderDecimals="2"
-            app:sliderDefaultValue="1.0"
-            app:sliderIsFloat="true"
-            app:sliderStepSize="0.1"
-            app:sliderStoreAsString="true"
-            app:sliderUnit="×"
-            app:sliderValueFrom="0.0"
-            app:sliderValueTo="2.0" />
-
-        <moe.shizuku.manager.settings.MaterialSliderPreference
-            android:defaultValue="1.0"
-            android:key="font_scale_slider"
-            android:summary="@string/settings_font_scale_slider_summary"
-            android:title="@string/settings_font_scale_slider"
-            app:sliderDecimals="2"
-            app:sliderDefaultValue="1.0"
-            app:sliderIsFloat="true"
-            app:sliderStepSize="0.05"
-            app:sliderStoreAsString="true"
-            app:sliderUnit="×"
-            app:sliderValueFrom="0.8"
-            app:sliderValueTo="1.4" />
-
-        <moe.shizuku.manager.settings.MaterialSliderPreference
-            android:defaultValue="420"
-            android:key="display_dpi_slider"
-            android:summary="@string/settings_display_dpi_slider_summary"
-            android:title="@string/settings_display_dpi_slider"
-            app:sliderDefaultValue="420"
-            app:sliderIsFloat="false"
-            app:sliderStepSize="10"
-            app:sliderStoreAsString="true"
-            app:sliderUnit=" dpi"
-            app:sliderValueFrom="280"
-            app:sliderValueTo="680" />
-
-        <Preference
-            android:key="display_dpi_reset"
-            android:summary="@string/settings_display_dpi_reset_summary"
-            android:title="@string/settings_display_dpi_reset" />
-
-        <rikka.preference.SimpleMenuPreference
-            android:defaultValue="opportunistic"
-            android:entries="@array/quick_private_dns_entries"
-            android:entryValues="@array/quick_private_dns_values"
-            android:key="quick_private_dns"
-            android:summary="%s"
-            android:title="@string/settings_quick_private_dns" />
-
-        <SwitchPreferenceCompat
-            android:key="peak_refresh_rate_lock"
-            android:title="@string/settings_peak_refresh_rate_lock"
-            android:summary="@string/settings_peak_refresh_rate_lock_summary"
-            android:defaultValue="false" />
-
-        <SwitchPreferenceCompat
-            android:key="adb_never_revoke_auth"
-            android:title="@string/settings_adb_never_revoke_auth"
-            android:summary="@string/settings_adb_never_revoke_auth_summary"
-            android:defaultValue="true" />
-
-        <SwitchPreferenceCompat
-            android:key="hidden_api_policy_unlocked"
-            android:title="@string/settings_hidden_api_policy_unlocked"
-            android:summary="@string/settings_hidden_api_policy_unlocked_summary"
-            android:defaultValue="false" />
-
-        <SwitchPreferenceCompat
-            android:key="content_capture_disabled"
-            android:title="@string/settings_content_capture_disabled"
-            android:summary="@string/settings_content_capture_disabled_summary"
-            android:defaultValue="false" />
-
-        <SwitchPreferenceCompat
-            android:key="captive_portal_silenced"
-            android:title="@string/settings_captive_portal_silenced"
-            android:summary="@string/settings_captive_portal_silenced_summary"
-            android:defaultValue="false" />
-
-        <SwitchPreferenceCompat
-            android:key="force_allow_split_resizable"
-            android:title="@string/settings_force_allow_split_resizable"
-            android:summary="@string/settings_force_allow_split_resizable_summary"
-            android:defaultValue="false" />
-
-        <moe.shizuku.manager.settings.MaterialSliderPreference
-            android:defaultValue="60"
-            android:key="screen_off_timeout_preset"
-            android:summary="Display inactivity timeout before screen locks"
-            android:title="@string/settings_screen_off_timeout"
-            app:sliderDefaultValue="60"
-            app:sliderIsFloat="false"
-            app:sliderStepSize="15"
-            app:sliderStoreAsString="true"
-            app:sliderUnit="s"
-            app:sliderValueFrom="15"
-            app:sliderValueTo="600" />
-
-        <SwitchPreferenceCompat
-            android:key="enhanced_doze_aggressive"
-            android:title="@string/settings_enhanced_doze_aggressive"
-            android:summary="@string/settings_enhanced_doze_aggressive_summary"
-            android:defaultValue="false" />
-
-        <SwitchPreferenceCompat
-            android:key="authority_boot_scan"
-            android:title="@string/settings_authority_boot_scan_title"
-            android:summary="@string/settings_authority_boot_scan_summary"
-            android:defaultValue="true" />
-
-        <SwitchPreferenceCompat
-            android:key="auto_trim_ram_on_connect"
-            android:title="@string/settings_auto_trim_ram_title"
-            android:summary="@string/settings_auto_trim_ram_summary"
-            android:defaultValue="false" />
-
-        <SwitchPreferenceCompat
-            android:key="monochrome_focus_mode"
-            android:title="@string/settings_monochrome_focus_title"
-            android:summary="@string/settings_monochrome_focus_summary"
-            android:defaultValue="false" />
-
-        <SwitchPreferenceCompat
-            android:key="demo_mode_status_bar"
-            android:title="@string/settings_demo_mode_bar_title"
-            android:summary="@string/settings_demo_mode_bar_summary"
-            android:defaultValue="false" />
-
-        <SwitchPreferenceCompat
-            android:key="keep_screen_on_in_app"
-            android:title="@string/settings_keep_screen_on_title"
-            android:summary="@string/settings_keep_screen_on_summary"
-            android:defaultValue="false" />
-
-        <Preference
-            android:key="action_manage_quick_tiles"
-            android:title="@string/settings_manage_quick_tiles_title"
-            android:summary="@string/settings_manage_quick_tiles_summary" />
 
     </PreferenceCategory>
 
@@ -535,6 +384,18 @@
             app:sliderValueTo="3000" />
 
         <SwitchPreferenceCompat
+            android:key="authority_boot_scan"
+            android:title="@string/settings_authority_boot_scan_title"
+            android:summary="@string/settings_authority_boot_scan_summary"
+            android:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            android:key="auto_trim_ram_on_connect"
+            android:title="@string/settings_auto_trim_ram_title"
+            android:summary="@string/settings_auto_trim_ram_summary"
+            android:defaultValue="false" />
+
+        <SwitchPreferenceCompat
             android:key="auto_hibernate_on_connect"
             android:title="@string/settings_auto_hibernate_on_connect"
             android:summary="@string/settings_auto_hibernate_on_connect_summary"
@@ -556,6 +417,11 @@
             android:key="action_export_diagnostics"
             android:title="@string/settings_export_diagnostics"
             android:summary="@string/settings_export_diagnostics_summary" />
+
+        <Preference
+            android:key="action_reset_app_settings_only"
+            android:title="Reset App Settings Only"
+            android:summary="Restore Shizuku Xtra preferences to defaults without changing Android system settings" />
 
         <Preference
             android:key="action_reset_all_overrides"

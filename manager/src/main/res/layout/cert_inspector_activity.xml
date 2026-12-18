@@ -321,7 +321,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:hint="Common Name (CN) — e.g. Shizuku+ Master Root CA"
+                        android:hint="Common Name (CN) — e.g. Shizuku Xtra Master Root CA"
                         android:inputType="text"
                         android:maxLines="1" />
 

@@ -21,9 +21,9 @@ import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.viewModelScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
@@ -58,7 +58,7 @@ class AdbPairDialogFragment : DialogFragment() {
     }
 
     private fun onDialogShow(dialog: AlertDialog) {
-        binding.pairingCode.editText!!.doAfterTextChanged {
+        binding.pairingCode.editText?.doAfterTextChanged {
             binding.pairingCode.error = null
         }
 
@@ -72,18 +72,14 @@ class AdbPairDialogFragment : DialogFragment() {
 
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val context = it.context
-            val port = try {
-                binding.port.editText!!.text.toString().toInt()
-            } catch (e: Exception) {
-                -1
-            }
+            val port = binding.port.editText?.text?.toString()?.toIntOrNull() ?: -1
             if (port > 65535 || port < 1) {
                 binding.port.isVisible = true
                 binding.port.error = context.getString(R.string.dialog_adb_invalid_port)
                 return@setOnClickListener
             }
 
-            val password = binding.pairingCode.editText!!.text.toString()
+            val password = binding.pairingCode.editText?.text?.toString().orEmpty()
 
             viewModel.run(port, password)
         }
@@ -93,14 +89,14 @@ class AdbPairDialogFragment : DialogFragment() {
                 dialog.setTitle(R.string.dialog_adb_pairing_discovery)
                 binding.text1.isVisible = true
                 binding.pairingCode.isVisible = false
-                binding.port.editText!!.setText(it.toString())
+                binding.port.editText?.setText(it.toString())
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).isVisible = false
                 dialog.getButton(AlertDialog.BUTTON_NEUTRAL).isVisible = true
             } else {
                 dialog.setTitle(R.string.dialog_adb_pairing_title)
                 binding.text1.isVisible = false
                 binding.pairingCode.isVisible = true
-                binding.port.editText!!.setText(it.toString())
+                binding.port.editText?.setText(it.toString())
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).isVisible = true
                 dialog.getButton(AlertDialog.BUTTON_NEUTRAL).isVisible = false
             }
@@ -177,7 +173,7 @@ class ViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun run(port: Int, password: String) {
-        GlobalScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(Dispatchers.IO) {
             val host = resolvedHost
 
             val key = try {

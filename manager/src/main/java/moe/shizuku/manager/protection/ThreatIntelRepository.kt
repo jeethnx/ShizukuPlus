@@ -2,7 +2,15 @@ package moe.shizuku.manager.protection
 
 import android.content.Context
 import android.util.Log
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.utils.DiagnosticsLogStore
@@ -12,6 +20,7 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Manages live & offline tracker and threat-intelligence blocklist repositories:
@@ -326,10 +335,13 @@ object ThreatIntelRepository {
         )
     )
 
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     private val httpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(25, TimeUnit.SECONDS)
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(12, TimeUnit.SECONDS)
+            .callTimeout(18, TimeUnit.SECONDS)
             .followRedirects(true)
             .build()
     }
@@ -352,7 +364,10 @@ object ThreatIntelRepository {
         if (enabled) cur.add(repoId) else cur.remove(repoId)
         ShizukuSettings.getPreferences().edit().putStringSet(PREF_ENABLED_REPOS, cur).apply()
         indexLoaded = false
-        runCatching { reloadIndexSync(context) }
+        val appCtx = context.applicationContext
+        ioScope.launch {
+            runCatching { reloadIndexSync(appCtx) }
+        }
     }
 
     private fun repoDir(context: Context): File = File(context.filesDir, DIR_NAME).apply { mkdirs() }
@@ -443,53 +458,62 @@ object ThreatIntelRepository {
             src.id in enabledIds && (filterType == null || src.feedType == filterType)
         }
 
-        var okCount = 0
-        var totalEntries = 0
+        val okCount = AtomicInteger(0)
+        val totalEntries = AtomicInteger(0)
         val prefs = ShizukuSettings.getPreferences()
+        val gate = Semaphore(5)
 
-        for (src in targets) {
-            try {
-                val req = Request.Builder()
-                    .url(src.url)
-                    .header("User-Agent", "ShizukuPlus/13.7 (Android Protection Engine)")
-                    .build()
-                val body = httpClient.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
-                    resp.body?.string().orEmpty()
-                }
+        coroutineScope {
+            targets.map { src ->
+                async {
+                    gate.withPermit {
+                        try {
+                            val req = Request.Builder()
+                                .url(src.url)
+                                .header("User-Agent", "ShizukuXtra/13.7 (Android Protection Engine)")
+                                .build()
+                            val body = httpClient.newCall(req).execute().use { resp ->
+                                if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
+                                resp.body?.string().orEmpty()
+                            }
 
-                val parsedLines = when (src.format) {
-                    ParseFormat.DISCONNECT_JSON -> parseDisconnectJson(body)
-                    ParseFormat.EXODUS_JSON -> parseExodusJson(body)
-                    ParseFormat.HOSTS_FILE -> parseHostsFile(body)
-                    ParseFormat.DOMAIN_LIST -> parseDomainList(body)
-                    ParseFormat.ADBLOCK_LIST -> parseAdblockList(body)
-                    ParseFormat.URL_FEED -> parseUrlFeed(body)
-                }
+                            val parsedLines = when (src.format) {
+                                ParseFormat.DISCONNECT_JSON -> parseDisconnectJson(body)
+                                ParseFormat.EXODUS_JSON -> parseExodusJson(body)
+                                ParseFormat.HOSTS_FILE -> parseHostsFile(body)
+                                ParseFormat.DOMAIN_LIST -> parseDomainList(body)
+                                ParseFormat.ADBLOCK_LIST -> parseAdblockList(body)
+                                ParseFormat.URL_FEED -> parseUrlFeed(body)
+                            }
 
-                if (parsedLines.isNotEmpty()) {
-                    val file = repoFile(context, src.id)
-                    file.bufferedWriter().use { w ->
-                        for (line in parsedLines) {
-                            w.write(line)
-                            w.newLine()
+                            if (parsedLines.isNotEmpty()) {
+                                val file = repoFile(context, src.id)
+                                file.bufferedWriter().use { w ->
+                                    for (line in parsedLines) {
+                                        w.write(line)
+                                        w.newLine()
+                                    }
+                                }
+                                prefs.edit()
+                                    .putInt("threat_repo_count_${src.id}", parsedLines.size)
+                                    .putLong("threat_repo_time_${src.id}", System.currentTimeMillis())
+                                    .apply()
+                                okCount.incrementAndGet()
+                                totalEntries.addAndGet(parsedLines.size)
+                            }
+                        } catch (t: Throwable) {
+                            Log.w(TAG, "Failed syncing ${src.id}: ${t.message}")
                         }
                     }
-                    prefs.edit()
-                        .putInt("threat_repo_count_${src.id}", parsedLines.size)
-                        .putLong("threat_repo_time_${src.id}", System.currentTimeMillis())
-                        .apply()
-                    okCount++
-                    totalEntries += parsedLines.size
                 }
-            } catch (t: Throwable) {
-                Log.w(TAG, "Failed syncing ${src.id}: ${t.message}")
-            }
+            }.awaitAll()
         }
 
         reloadIndexSync(context)
-        DiagnosticsLogStore.record(TAG, "Synced $okCount/${targets.size} repos ($totalEntries entries)")
-        okCount to totalEntries
+        val okFinal = okCount.get()
+        val entriesFinal = totalEntries.get()
+        DiagnosticsLogStore.record(TAG, "Synced $okFinal/${targets.size} repos ($entriesFinal entries) concurrently")
+        okFinal to entriesFinal
     }
 
     private fun parseDisconnectJson(raw: String): List<String> {
@@ -662,11 +686,11 @@ object ThreatIntelRepository {
 
         val tmpFile = File(context.cacheDir, "shizuku_hosts_block.txt")
         tmpFile.bufferedWriter().use { w ->
-            w.write("127.0.0.1 localhost\n::1 ip6-localhost\n# BEGIN SHIZUKU_PLUS_BLOCKLIST\n")
+            w.write("127.0.0.1 localhost\n::1 ip6-localhost\n# BEGIN SHIZUKU_XTRA_BLOCKLIST\n")
             domains.take(120_000).forEach { d ->
                 w.write("0.0.0.0 $d\n")
             }
-            w.write("# END SHIZUKU_PLUS_BLOCKLIST\n")
+            w.write("# END SHIZUKU_XTRA_BLOCKLIST\n")
         }
 
         val src = ShizukuShell.shellQuote(tmpFile.absolutePath)

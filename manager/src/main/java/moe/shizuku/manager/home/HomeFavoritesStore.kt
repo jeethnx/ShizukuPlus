@@ -4,7 +4,7 @@ import android.content.Context
 
 /**
  * Persists user-pinned favorite Home cards (stored as stable card IDs) so favorite tools
- * stay 1-tap accessible at the top of Shizuku+.
+ * stay 1-tap accessible at the top of Shizuku Xtra.
  */
 object HomeFavoritesStore {
 
@@ -38,5 +38,12 @@ object HomeFavoritesStore {
             .putString(KEY_PINNED_IDS, set.joinToString(","))
             .apply()
         return pinned
+    }
+
+    fun clearAll(context: Context) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .apply()
     }
 }

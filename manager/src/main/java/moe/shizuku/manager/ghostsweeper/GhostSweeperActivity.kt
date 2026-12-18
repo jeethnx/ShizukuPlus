@@ -9,6 +9,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
@@ -106,16 +107,22 @@ class GhostSweeperActivity : AppBarActivity() {
     private fun runScan() {
         progress.visibility = View.VISIBLE
         lifecycleScope.launch {
-            val snap = GhostSweeperEngine.scanLeftovers()
-            progress.visibility = View.GONE
-            headlineView.text = snap.headline
-            headlineView.setTextColor(
-                if (snap.items.isEmpty()) ThemeColors.success(this@GhostSweeperActivity)
-                else ThemeColors.accent(this@GhostSweeperActivity)
-            )
-            sublineView.text = snap.subline
-            allItems = snap.items
-            applyFilter()
+            try {
+                val snap = GhostSweeperEngine.scanLeftovers()
+                if (isFinishing || isDestroyed) return@launch
+                headlineView.text = snap.headline
+                headlineView.setTextColor(
+                    if (snap.items.isEmpty()) ThemeColors.success(this@GhostSweeperActivity)
+                    else ThemeColors.accent(this@GhostSweeperActivity)
+                )
+                sublineView.text = snap.subline
+                allItems = snap.items
+                applyFilter()
+            } finally {
+                if (!isFinishing && !isDestroyed) {
+                    progress.visibility = View.GONE
+                }
+            }
         }
     }
 
@@ -131,36 +138,108 @@ class GhostSweeperActivity : AppBarActivity() {
         adapter.notifyDataSetChanged()
     }
 
-    private fun showItemActionDialog(item: GhostItem) {
-        val actionLabel = when (item.category) {
-            GhostCategory.GHOST_PACKAGE -> "Purge Ghost"
-            GhostCategory.ORPHAN_DIR, GhostCategory.TEMP_LEFTOVER -> "Delete Leftover"
-            GhostCategory.HIBERNATED -> "Wake App"
-        }
-        val b = MaterialAlertDialogBuilder(this)
-            .setTitle(item.title)
-            .setMessage("${item.detail}\n\nTarget: ${item.target}")
-            .setPositiveButton(actionLabel) { _, _ ->
-                progress.visibility = View.VISIBLE
-                lifecycleScope.launch {
-                    val (_, msg) = GhostSweeperEngine.removeItem(item)
-                    Toast.makeText(this@GhostSweeperActivity, msg, Toast.LENGTH_LONG).show()
-                    runScan()
+    private fun showItemInspectorDialog(item: GhostItem) {
+        progress.visibility = View.VISIBLE
+        lifecycleScope.launch {
+            val inspection = try {
+                GhostSweeperEngine.inspectItemContents(item)
+            } finally {
+                if (!isFinishing && !isDestroyed) {
+                    progress.visibility = View.GONE
                 }
             }
-            .setNegativeButton(android.R.string.cancel, null)
+            if (isFinishing || isDestroyed) return@launch
 
-        if (item.category == GhostCategory.GHOST_PACKAGE) {
-            b.setNeutralButton("Restore App") { _, _ ->
-                progress.visibility = View.VISIBLE
-                lifecycleScope.launch {
-                    val (_, msg) = GhostSweeperEngine.restoreGhostPackage(item.target)
-                    Toast.makeText(this@GhostSweeperActivity, msg, Toast.LENGTH_LONG).show()
-                    runScan()
+            // If this is an Orphan Directory with child files/subfolders inside, allow inspecting & deleting specific items OR entire folder!
+            if (item.category == GhostCategory.ORPHAN_DIR && inspection.entries.isNotEmpty()) {
+                val labels = inspection.entries.map { "[${it.sizeLabel}] ${it.displayName}" }.toTypedArray()
+                val checked = BooleanArray(labels.size) { false }
+
+                runCatching {
+                    MaterialAlertDialogBuilder(this@GhostSweeperActivity)
+                        .setTitle("${item.title} (${inspection.entries.size} items)")
+                        .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                            if (which in checked.indices) checked[which] = isChecked
+                        }
+                        .setPositiveButton("Delete Selected") { _, _ ->
+                            val selectedPaths = inspection.entries
+                                .filterIndexed { idx, _ -> checked[idx] }
+                                .map { it.path }
+                            if (selectedPaths.isEmpty()) {
+                                Toast.makeText(this@GhostSweeperActivity, "Select at least 1 item to delete", Toast.LENGTH_SHORT).show()
+                                return@setPositiveButton
+                            }
+                            progress.visibility = View.VISIBLE
+                            lifecycleScope.launch {
+                                val (_, msg) = GhostSweeperEngine.deleteSpecificPaths(selectedPaths)
+                                if (!isFinishing && !isDestroyed) {
+                                    Toast.makeText(this@GhostSweeperActivity, msg, Toast.LENGTH_LONG).show()
+                                    runScan()
+                                }
+                            }
+                        }
+                        .setNeutralButton("Delete Entire Folder") { _, _ ->
+                            progress.visibility = View.VISIBLE
+                            lifecycleScope.launch {
+                                val (_, msg) = GhostSweeperEngine.removeItem(item)
+                                if (!isFinishing && !isDestroyed) {
+                                    Toast.makeText(this@GhostSweeperActivity, msg, Toast.LENGTH_LONG).show()
+                                    runScan()
+                                }
+                            }
+                        }
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show()
+                }
+                return@launch
+            }
+
+            // Detailed scrollable viewer for Temp files, Empty orphan dirs, Ghost packages, and Hibernated apps
+            val dp = resources.displayMetrics.density
+            val tv = TextView(this@GhostSweeperActivity).apply {
+                text = "${inspection.summary}\n\n${inspection.rawDetails}"
+                textSize = 11.5f
+                typeface = Typeface.MONOSPACE
+                setTextIsSelectable(true)
+                setPadding((18 * dp).toInt(), (12 * dp).toInt(), (18 * dp).toInt(), (12 * dp).toInt())
+            }
+            val sc = ScrollView(this@GhostSweeperActivity).apply { addView(tv) }
+
+            val actionLabel = when (item.category) {
+                GhostCategory.GHOST_PACKAGE -> "Purge Ghost"
+                GhostCategory.ORPHAN_DIR, GhostCategory.TEMP_LEFTOVER -> "Delete"
+                GhostCategory.HIBERNATED -> "Wake App"
+            }
+
+            val b = MaterialAlertDialogBuilder(this@GhostSweeperActivity)
+                .setTitle(item.title)
+                .setView(sc)
+                .setPositiveButton(actionLabel) { _, _ ->
+                    progress.visibility = View.VISIBLE
+                    lifecycleScope.launch {
+                        val (_, msg) = GhostSweeperEngine.removeItem(item)
+                        if (!isFinishing && !isDestroyed) {
+                            Toast.makeText(this@GhostSweeperActivity, msg, Toast.LENGTH_LONG).show()
+                            runScan()
+                        }
+                    }
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+
+            if (item.category == GhostCategory.GHOST_PACKAGE) {
+                b.setNeutralButton("Restore App") { _, _ ->
+                    progress.visibility = View.VISIBLE
+                    lifecycleScope.launch {
+                        val (_, msg) = GhostSweeperEngine.restoreGhostPackage(item.target)
+                        if (!isFinishing && !isDestroyed) {
+                            Toast.makeText(this@GhostSweeperActivity, msg, Toast.LENGTH_LONG).show()
+                            runScan()
+                        }
+                    }
                 }
             }
+            runCatching { b.show() }
         }
-        b.show()
     }
 
     private class GhostVH(
@@ -226,7 +305,7 @@ class GhostSweeperActivity : AppBarActivity() {
                 }
             )
             holder.detail.text = item.detail
-            holder.card.setOnClickListener { showItemActionDialog(item) }
+            holder.card.setOnClickListener { showItemInspectorDialog(item) }
         }
     }
 }

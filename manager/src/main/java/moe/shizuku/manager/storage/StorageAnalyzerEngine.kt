@@ -165,6 +165,12 @@ object StorageAnalyzerEngine {
         res
     }
 
+    suspend fun runArtProfileCompile(): ShellResult = withContext(Dispatchers.IO) {
+        val res = ShizukuShell.exec("cmd package bg-dexopt-job 2>&1", timeoutMs = 60_000L)
+        DiagnosticsLogStore.record("StorageAnalyzer", "ART bg-dexopt-job executed (ok=${res.isSuccess})")
+        res
+    }
+
     suspend fun clearAppCache(packageName: String): ShellResult = withContext(Dispatchers.IO) {
         val q = ShizukuShell.shellQuote(packageName)
         val extCache = ShizukuShell.shellQuote("/sdcard/Android/data/$packageName/cache")

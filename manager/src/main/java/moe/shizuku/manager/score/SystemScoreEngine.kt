@@ -38,7 +38,7 @@ import kotlin.math.roundToInt
 
 /**
  * One-Tap System Security & Posture Score Engine.
- * Audits 7 live Shizuku+ domains in parallel and generates a sanitized Markdown & JSON
+ * Audits 7 live Shizuku Xtra domains in parallel and generates a sanitized Markdown & JSON
  * posture report suitable for sharing or troubleshooting without leaking personal device IDs.
  */
 object SystemScoreEngine {
@@ -158,7 +158,7 @@ object SystemScoreEngine {
         if (authorityReport != null && authorityReport.currentScore < authorityReport.shellMaxCeiling - 3) {
             recommendations.add(
                 Recommendation(
-                    title = "Escalate Shizuku+ Privilege Ceiling",
+                    title = "Escalate Shizuku Xtra Privilege Ceiling",
                     reason = "Current authority is ${authorityReport.currentScore}/100 (shell ceiling ${authorityReport.shellMaxCeiling}/100).",
                     potentialGain = "+${(authorityReport.shellMaxCeiling - authorityReport.currentScore).coerceAtLeast(2)} auth pts",
                     activityClass = AuthorityActivity::class.java
@@ -422,7 +422,7 @@ object SystemScoreEngine {
         }
 
         val abi = Build.SUPPORTED_ABIS.firstOrNull().orEmpty().ifBlank { "unknown" }
-        val deviceSummary = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · $abi · Shizuku+ v${BuildConfig.VERSION_NAME}"
+        val deviceSummary = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · $abi · Shizuku Xtra v${BuildConfig.VERSION_NAME}"
         val nowMs = System.currentTimeMillis()
 
         val md = buildSanitizedMarkdown(overallScore, grade, headline, deviceSummary, nowMs, domains, recommendations)
@@ -460,7 +460,7 @@ object SystemScoreEngine {
         val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss 'UTC'", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("UTC")
         }
-        appendLine("# Shizuku+ System Posture Report")
+        appendLine("# Shizuku Xtra System Posture Report")
         appendLine("- **System Score:** **$score / 100** (Grade **$grade** — $headline)")
         appendLine("- **Environment:** $deviceSummary")
         appendLine("- **Generated:** ${fmt.format(Date(tsMs))} *(sanitized: no device serials, MACs, or personal IDs)*")
@@ -490,7 +490,7 @@ object SystemScoreEngine {
         recommendations: List<Recommendation>
     ): String {
         val root = JSONObject().apply {
-            put("app", "Shizuku+")
+            put("app", "Shizuku Xtra")
             put("version", BuildConfig.VERSION_NAME)
             put("systemScore", score)
             put("grade", grade)

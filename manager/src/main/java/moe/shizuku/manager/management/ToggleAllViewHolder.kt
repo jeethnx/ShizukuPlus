@@ -44,14 +44,15 @@ class ToggleAllViewHolder(private val binding: AppListToggleAllBinding) : BaseVi
         val items = adapter.getItems()
         for (item in items) {
             if (item is PackageInfo) {
-                val pi = item
+                val ai = item.applicationInfo ?: continue
                 try {
                     if (enabled) {
-                        AuthorizationManager.grant(pi.packageName, pi.applicationInfo!!.uid)
+                        AuthorizationManager.grant(item.packageName, ai.uid)
                     } else {
-                        AuthorizationManager.revoke(pi.packageName, pi.applicationInfo!!.uid)
+                        AuthorizationManager.revoke(item.packageName, ai.uid)
                     }
-                } catch (e: Exception) {}
+                } catch (_: Throwable) {
+                }
             }
         }
         adapter.notifyDataSetChanged()
@@ -64,10 +65,10 @@ class ToggleAllViewHolder(private val binding: AppListToggleAllBinding) : BaseVi
         }
         for (item in items) {
             if (item is PackageInfo) {
-                val pi = item
+                val ai = item.applicationInfo ?: continue
                 try {
-                    if (!AuthorizationManager.granted(pi.packageName, pi.applicationInfo!!.uid)) return false
-                } catch (e: Exception) {
+                    if (!AuthorizationManager.granted(item.packageName, ai.uid)) return false
+                } catch (_: Throwable) {
                     return false
                 }
             }

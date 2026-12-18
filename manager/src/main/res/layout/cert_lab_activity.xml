@@ -552,7 +552,7 @@
                             android:hint="Script, release manifest, or artifact text to sign"
                             android:inputType="textMultiLine"
                             android:minLines="3"
-                            android:text="#!/system/bin/sh\necho Shizuku+ Signed Release v1.0"
+                            android:text="#!/system/bin/sh\necho Shizuku Xtra Signed Release v1.0"
                             android:textSize="11.5sp" />
 
                         <EditText
@@ -630,7 +630,7 @@
                             android:hint="Confidential email or document body"
                             android:inputType="textMultiLine"
                             android:minLines="3"
-                            android:text="Shizuku+ Cryptographic Verification Document — Integrity Confirmed." />
+                            android:text="Shizuku Xtra Cryptographic Verification Document — Integrity Confirmed." />
 
                         <LinearLayout
                             android:layout_width="match_parent"
@@ -706,7 +706,7 @@
                             android:hint="Data to Timestamp (SHA-256 Imprint)"
                             android:inputType="text"
                             android:maxLines="1"
-                            android:text="Shizuku+ Build Integrity Checkpoint" />
+                            android:text="Shizuku Xtra Build Integrity Checkpoint" />
 
                         <Spinner
                             android:id="@+id/lab_ocsp_status_spinner"

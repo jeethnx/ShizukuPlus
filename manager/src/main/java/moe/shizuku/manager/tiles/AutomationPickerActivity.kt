@@ -12,6 +12,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
+import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.adb.WadbAutoFetcher
 import moe.shizuku.manager.automation.AutomationActivity
 import moe.shizuku.manager.automation.AutomationEngine
@@ -20,7 +21,7 @@ import moe.shizuku.manager.utils.ShizukuShell
 
 /**
  * Translucent popup dialog Activity launched from Quick Settings Tile or Home card
- * to let the user choose and run any Shizuku+ Automation rule immediately.
+ * to let the user choose and run any Shizuku Xtra Automation rule immediately.
  */
 class AutomationPickerActivity : AppCompatActivity() {
 
@@ -33,6 +34,15 @@ class AutomationPickerActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (ShizukuSettings.isEmergencyKillSwitchActive()) {
+            Toast.makeText(
+                this,
+                "Kill Switch active — open Revival Options in Shizuku Xtra first",
+                Toast.LENGTH_LONG
+            ).show()
+            finish()
+            return
+        }
         triggerSource = intent?.getStringExtra(EXTRA_TRIGGER_SOURCE)?.ifBlank { "QuickTile" } ?: "QuickTile"
         val directRuleId = intent?.getStringExtra(EXTRA_RULE_ID)
         if (!directRuleId.isNullOrBlank()) {
@@ -61,7 +71,7 @@ class AutomationPickerActivity : AppCompatActivity() {
         }.toTypedArray()
 
         MaterialAlertDialogBuilder(this)
-            .setTitle("Run Shizuku+ Automation")
+            .setTitle("Run Shizuku Xtra Automation")
             .setItems(labels) { _, which ->
                 runSelectedRule(rules[which])
             }

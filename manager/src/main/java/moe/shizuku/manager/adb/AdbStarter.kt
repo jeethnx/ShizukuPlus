@@ -23,6 +23,10 @@ import moe.shizuku.manager.utils.ShizukuStateMachine
 
 object AdbStarter {
     suspend fun startAdb(context: Context, port: Int, log: ((String) -> Unit)? = null) {
+        if (ShizukuSettings.isEmergencyKillSwitchActive()) {
+            log?.invoke("Blocked: Kill Switch is active. Open Revival Options to resume.\n")
+            return
+        }
         suspend fun AdbClient.runCommand(cmd: String) {
             command(cmd) { log?.invoke(String(it)) }
         }

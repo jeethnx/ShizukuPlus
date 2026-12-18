@@ -34,7 +34,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * Pure-Java ART / Binder bridge invoked by Shizuku+ Terminal scripts via:
+ * Pure-Java ART / Binder bridge invoked by Shizuku Xtra Terminal scripts via:
  *   CLASSPATH=$(pm path moe.shizuku.privileged.api | head -n 1 | cut -d: -f2) \
  *   app_process /system/bin moe.shizuku.manager.rish.ShellBridgeHelper <cmd> [args...]
  * Runs at shell ceiling privileges (uid 2000, u:r:shell:s0 or uid 0 root) with full Android JVM + Binder access.
@@ -74,6 +74,9 @@ public final class ShellBridgeHelper {
                 case "clip-set":
                     runClipSet(subArgs);
                     break;
+                case "sockets":
+                    runSockets(subArgs);
+                    break;
                 default:
                     System.err.println("Unknown helper command: " + cmd);
                     printUsage();
@@ -86,8 +89,8 @@ public final class ShellBridgeHelper {
     }
 
     private static void printUsage() {
-        System.out.println("Shizuku+ app_process Binder Bridge");
-        System.out.println("Commands: http | sql | svc | abx | dex | clip-get | clip-set");
+        System.out.println("Shizuku Xtra app_process Binder Bridge");
+        System.out.println("Commands: http | sql | svc | abx | dex | sockets | clip-get | clip-set");
     }
 
     // 1. Full Java HTTPS/HTTP REST client (zero external curl/openssl binary needed)
@@ -136,7 +139,7 @@ public final class ShellBridgeHelper {
         conn.setConnectTimeout(15000);
         conn.setReadTimeout(20000);
         conn.setInstanceFollowRedirects(true);
-        conn.setRequestProperty("User-Agent", "ShizukuPlus-Shell/1.0 (Android " + Build.VERSION.RELEASE + ")");
+        conn.setRequestProperty("User-Agent", "ShizukuXtra-Shell/1.0 (Android " + Build.VERSION.RELEASE + ")");
         for (Map.Entry<String, String> e : headers.entrySet()) {
             conn.setRequestProperty(e.getKey(), e.getValue());
         }
@@ -526,7 +529,7 @@ public final class ShellBridgeHelper {
         if (b == null) throw new IllegalStateException("clipboard binder null");
         Class<?> stub = Class.forName("android.content.IClipboard$Stub");
         Object svc = stub.getMethod("asInterface", IBinder.class).invoke(null, b);
-        ClipData clip = ClipData.newPlainText("Shizuku+", text);
+        ClipData clip = ClipData.newPlainText("Shizuku Xtra", text);
         boolean invoked = false;
         for (Method m : svc.getClass().getMethods()) {
             if ("setPrimaryClip".equals(m.getName())) {
@@ -550,5 +553,164 @@ public final class ShellBridgeHelper {
         }
         if (!invoked) throw new UnsupportedOperationException("No compatible setPrimaryClip binder signature");
         System.out.println("Clipboard updated (" + text.length() + " chars)");
+    }
+
+    // 7. SELinux-safe /proc/net/{tcp,tcp6,udp,udp6} decoder (works on Android 17+ where `ss` netlink is blocked)
+    private static void runSockets(String[] args) {
+        int limit = 45;
+        boolean listenOnly = false;
+        for (String a : args) {
+            if ("-l".equals(a) || "--listen".equals(a)) {
+                listenOnly = true;
+            } else {
+                try {
+                    limit = Math.max(5, Math.min(300, Integer.parseInt(a)));
+                } catch (NumberFormatException ignored) {}
+            }
+        }
+
+        String[] files = {"/proc/net/tcp", "/proc/net/tcp6", "/proc/net/udp", "/proc/net/udp6"};
+        String[] protos = {"TCP4", "TCP6", "UDP4", "UDP6"};
+        List<String[]> rows = new ArrayList<>();
+
+        for (int fIdx = 0; fIdx < files.length; fIdx++) {
+            File f = new File(files[fIdx]);
+            if (!f.exists() || !f.canRead()) continue;
+            boolean isIpv6 = protos[fIdx].endsWith("6");
+            boolean isUdp = protos[fIdx].startsWith("UDP");
+
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8))) {
+                String line = br.readLine(); // skip header
+                while ((line = br.readLine()) != null) {
+                    String trimmed = line.trim();
+                    if (trimmed.isEmpty()) continue;
+                    String[] parts = trimmed.split("\\s+");
+                    if (parts.length < 8) continue;
+
+                    String stateHex = parts[3].toUpperCase(Locale.US);
+                    if (listenOnly) {
+                        if (!isUdp && !"0A".equals(stateHex)) continue;
+                        if (isUdp && !"07".equals(stateHex) && !"0A".equals(stateHex)) continue;
+                    }
+
+                    String local = decodeProcEndpoint(parts[1], isIpv6);
+                    String remote = decodeProcEndpoint(parts[2], isIpv6);
+                    String state = decodeSocketState(stateHex, isUdp);
+                    String uid = parts[7];
+                    // Prioritize LISTEN and ESTAB first
+                    String rank = ("0A".equals(stateHex) || (isUdp && "07".equals(stateHex))) ? "0"
+                        : ("01".equals(stateHex) ? "1" : "2");
+                    rows.add(new String[]{rank, protos[fIdx], state, local, remote, uid});
+                }
+            } catch (Throwable ignored) {}
+        }
+
+        rows.sort((a, b) -> a[0].compareTo(b[0]));
+
+        System.out.printf(Locale.US, "%-5s %-11s %-26s %-26s %s%n", "PROTO", "STATE", "LOCAL", "REMOTE", "UID");
+        int count = 0;
+        for (String[] r : rows) {
+            if (count >= limit) break;
+            System.out.printf(Locale.US, "%-5s %-11s %-26s %-26s %s%n", r[1], r[2], r[3], r[4], r[5]);
+            count++;
+        }
+        if (count == 0) {
+            System.out.println("(no readable /proc/net socket entries)");
+        } else if (rows.size() > limit) {
+            System.out.println("... (" + (rows.size() - limit) + " additional sockets; run `shz-sockets " + rows.size() + "` for all)");
+        }
+    }
+
+    private static String decodeProcEndpoint(String hexPair, boolean ipv6) {
+        int colon = hexPair.indexOf(':');
+        if (colon < 0) return hexPair;
+        String addrHex = hexPair.substring(0, colon);
+        String portHex = hexPair.substring(colon + 1);
+        int port = 0;
+        try {
+            port = Integer.parseInt(portHex, 16);
+        } catch (NumberFormatException ignored) {}
+
+        String host = ipv6 ? decodeIpv6LittleEndian(addrHex) : decodeIpv4LittleEndian(addrHex);
+        if (host.contains(":") && !host.startsWith("[")) {
+            return "[" + host + "]:" + port;
+        }
+        return host + ":" + port;
+    }
+
+    private static String decodeIpv4LittleEndian(String hex) {
+        if (hex.length() != 8) return hex;
+        try {
+            long v = Long.parseLong(hex, 16);
+            long b1 = v & 0xFF;
+            long b2 = (v >> 8) & 0xFF;
+            long b3 = (v >> 16) & 0xFF;
+            long b4 = (v >> 24) & 0xFF;
+            return b1 + "." + b2 + "." + b3 + "." + b4;
+        } catch (NumberFormatException e) {
+            return hex;
+        }
+    }
+
+    private static String decodeIpv6LittleEndian(String hex) {
+        if (hex.length() != 32) return hex;
+        try {
+            byte[] bytes = new byte[16];
+            for (int word = 0; word < 4; word++) {
+                String wHex = hex.substring(word * 8, word * 8 + 8);
+                long w = Long.parseLong(wHex, 16);
+                bytes[word * 4] = (byte) (w & 0xFF);
+                bytes[word * 4 + 1] = (byte) ((w >> 8) & 0xFF);
+                bytes[word * 4 + 2] = (byte) ((w >> 16) & 0xFF);
+                bytes[word * 4 + 3] = (byte) ((w >> 24) & 0xFF);
+            }
+            boolean allZero = true;
+            for (int i = 0; i < 16; i++) {
+                if (bytes[i] != 0) { allZero = false; break; }
+            }
+            if (allZero) return "::";
+
+            boolean loopback = true;
+            for (int i = 0; i < 15; i++) {
+                if (bytes[i] != 0) { loopback = false; break; }
+            }
+            if (loopback && bytes[15] == 1) return "::1";
+
+            // IPv4-mapped IPv6 (::ffff:a.b.c.d)
+            boolean v4Mapped = true;
+            for (int i = 0; i < 10; i++) {
+                if (bytes[i] != 0) { v4Mapped = false; break; }
+            }
+            if (v4Mapped && (bytes[10] & 0xFF) == 0xFF && (bytes[11] & 0xFF) == 0xFF) {
+                return (bytes[12] & 0xFF) + "." + (bytes[13] & 0xFF) + "." + (bytes[14] & 0xFF) + "." + (bytes[15] & 0xFF);
+            }
+
+            java.net.InetAddress addr = java.net.InetAddress.getByAddress(bytes);
+            return addr.getHostAddress();
+        } catch (Throwable e) {
+            return hex;
+        }
+    }
+
+    private static String decodeSocketState(String hex, boolean isUdp) {
+        if (isUdp) {
+            if ("01".equals(hex)) return "CONNECTED";
+            if ("07".equals(hex)) return "UNCONN";
+            return "UDP(" + hex + ")";
+        }
+        switch (hex) {
+            case "01": return "ESTAB";
+            case "02": return "SYN_SENT";
+            case "03": return "SYN_RECV";
+            case "04": return "FIN_WAIT1";
+            case "05": return "FIN_WAIT2";
+            case "06": return "TIME_WAIT";
+            case "07": return "CLOSE";
+            case "08": return "CLOSE_WAIT";
+            case "09": return "LAST_ACK";
+            case "0A": return "LISTEN";
+            case "0B": return "CLOSING";
+            default: return "0x" + hex;
+        }
     }
 }

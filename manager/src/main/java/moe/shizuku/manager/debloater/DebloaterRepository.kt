@@ -7,7 +7,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.firewall.FirewallManager
-import moe.shizuku.manager.protection.SecureVault
 import moe.shizuku.manager.utils.DiagnosticsLogStore
 import moe.shizuku.manager.utils.ShellResult
 import moe.shizuku.manager.utils.ShizukuShell
@@ -168,32 +167,6 @@ object DebloaterRepository {
     suspend fun clearData(packageName: String): ShellResult {
         val q = ShizukuShell.shellQuote(packageName)
         return ShizukuShell.exec("pm clear $q")
-    }
-
-    suspend fun exportEncryptedDebloatPreset(context: Context): String = withContext(Dispatchers.IO) {
-        val removed = getRemovedHistory().sorted()
-        val arr = JSONArray(removed)
-        val encrypted = SecureVault.encrypt("debloat_preset", arr.toString().toByteArray(Charsets.UTF_8))
-        val dir = File(context.filesDir, "vault").apply { mkdirs() }
-        val file = File(dir, "canta_debloat_preset.vault")
-        file.writeBytes(encrypted)
-        "Saved AES-256-GCM encrypted debloat preset (${removed.size} packages)"
-    }
-
-    suspend fun restoreFromEncryptedDebloatPreset(context: Context): Pair<Int, Int> = withContext(Dispatchers.IO) {
-        val file = File(File(context.filesDir, "vault"), "canta_debloat_preset.vault")
-        if (!file.exists()) return@withContext 0 to 0
-        val plain = SecureVault.decrypt("debloat_preset", file.readBytes())
-        val arr = JSONArray(String(plain, Charsets.UTF_8))
-        var ok = 0
-        var fail = 0
-        for (i in 0 until arr.length()) {
-            val pkg = arr.optString(i)
-            if (pkg.isBlank()) continue
-            val r = restorePackage(context, pkg)
-            if (r.isSuccess || r.stdout.contains("installed", true)) ok++ else fail++
-        }
-        ok to fail
     }
 
     fun getRemovedHistory(): Set<String> {

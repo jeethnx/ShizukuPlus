@@ -43,13 +43,14 @@ class AppViewHolder(private val binding: AppListItemBinding) : BaseViewHolder<Pa
     }
 
     private inline val packageName get() = data.packageName
-    private inline val ai get() = data.applicationInfo!!
-    private inline val uid get() = ai.uid
+    private inline val aiOrNull get() = data.applicationInfo
 
     private var loadIconJob: Job? = null
 
     override fun onClick(v: View) {
         val context = v.context
+        val ai = aiOrNull ?: return
+        val uid = ai.uid
         try {
             if (AuthorizationManager.granted(packageName, uid)) {
                 AuthorizationManager.revoke(packageName, uid)
@@ -57,50 +58,61 @@ class AppViewHolder(private val binding: AppListItemBinding) : BaseViewHolder<Pa
                 AuthorizationManager.grant(packageName, uid)
             }
         } catch (e: SecurityException) {
-            val uid = try {
+            val shizukuUid = try {
                 Shizuku.getUid()
             } catch (ex: Throwable) {
                 return
             }
-            if (uid != 0) {
+            if (shizukuUid != 0) {
                 val dialog = MaterialAlertDialogBuilder(context)
-                        .setTitle(R.string.app_management_dialog_adb_is_limited_title)
-                        .setMessage(context.getString(R.string.app_management_dialog_adb_is_limited_message, Helps.ADB.get()).toHtml(HtmlCompat.FROM_HTML_OPTION_TRIM_WHITESPACE))
-                        .setPositiveButton(android.R.string.ok, null)
-                        .create()
+                    .setTitle(R.string.app_management_dialog_adb_is_limited_title)
+                    .setMessage(context.getString(R.string.app_management_dialog_adb_is_limited_message, Helps.ADB.get()).toHtml(HtmlCompat.FROM_HTML_OPTION_TRIM_WHITESPACE))
+                    .setPositiveButton(android.R.string.ok, null)
+                    .create()
                 dialog.setOnShowListener {
                     (it as AlertDialog).findViewById<TextView>(android.R.id.message)?.movementMethod = LinkMovementMethod.getInstance()
                 }
                 try {
                     dialog.show()
-                } catch (ignored: Throwable) {
+                } catch (_: Throwable) {
                 }
             }
+        } catch (_: Throwable) {
+            android.widget.Toast.makeText(context, R.string.tool_requires_shizuku, android.widget.Toast.LENGTH_SHORT).show()
+            return
         }
-        adapter.notifyItemChanged(adapterPosition, Any())
-        adapter.notifyItemChanged(0)
+        val pos = bindingAdapterPosition
+        if (pos != androidx.recyclerview.widget.RecyclerView.NO_POSITION) {
+            adapter.notifyItemChanged(pos, Any())
+        }
+        if (adapter.itemCount > 0) {
+            adapter.notifyItemChanged(0)
+        }
     }
 
     override fun onBind() {
+        val ai = aiOrNull ?: return
+        val uid = ai.uid
         val pm = itemView.context.packageManager
         val userId = UserHandleCompat.getUserId(uid)
         icon.setImageDrawable(ai.loadIcon(pm))
         name.text = if (userId != UserHandleCompat.myUserId()) {
-            val userInfo = ShizukuSystemApis.getUserInfo(userId)
-            "${ai.loadLabel(pm)} - ${userInfo.name} ($userId)"
+            val userName = runCatching { ShizukuSystemApis.getUserInfo(userId).name }.getOrDefault("User")
+            "${ai.loadLabel(pm)} - $userName ($userId)"
         } else {
             ai.loadLabel(pm)
         }
         pkg.text = ai.packageName
-        switchWidget.isChecked = AuthorizationManager.granted(packageName, uid)
+        switchWidget.isChecked = runCatching { AuthorizationManager.granted(packageName, uid) }.getOrDefault(false)
         switchWidget.jumpDrawablesToCurrentState()
         root.visibility = if (ai.metaData != null && ai.metaData.getBoolean("moe.shizuku.client.V3_REQUIRES_ROOT")) View.VISIBLE else View.GONE
 
-        loadIconJob = AppIconCache.loadIconBitmapAsync(context, ai, ai.uid / 100000, icon)
+        loadIconJob = AppIconCache.loadIconBitmapAsync(context, ai, uid / 100000, icon)
     }
 
     override fun onBind(payloads: List<Any>) {
-        switchWidget.isChecked = AuthorizationManager.granted(packageName, uid)
+        val uid = aiOrNull?.uid ?: return
+        switchWidget.isChecked = runCatching { AuthorizationManager.granted(packageName, uid) }.getOrDefault(false)
     }
 
     override fun onRecycle() {

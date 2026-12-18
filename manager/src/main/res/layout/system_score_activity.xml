@@ -74,7 +74,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Auditing 7 Shizuku+ security, privacy, kernel &amp; trust domains"
+                    android:text="Auditing 7 Shizuku Xtra security, privacy, kernel &amp; trust domains"
                     android:textAppearance="?attr/textAppearanceBodySmall"
                     android:textColor="?android:attr/textColorSecondary" />
 

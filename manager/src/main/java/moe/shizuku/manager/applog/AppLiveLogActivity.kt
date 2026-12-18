@@ -46,7 +46,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Real-time Live Log Viewer for Shizuku+ itself, its internal module events,
+ * Real-time Live Log Viewer for Shizuku Xtra itself, its internal module events,
  * the Shizuku daemon, and system-wide errors.
  */
 class AppLiveLogActivity : AppBarActivity() {
@@ -137,7 +137,7 @@ class AppLiveLogActivity : AppBarActivity() {
         btnCopy.setOnClickListener {
             val text = logConsole.text?.toString().orEmpty()
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            cm.setPrimaryClip(ClipData.newPlainText("Shizuku+ Live Log", text))
+            cm.setPrimaryClip(ClipData.newPlainText("Shizuku Xtra Live Log", text))
             Toast.makeText(this, "Copied ${currentRawLines.size} log lines", Toast.LENGTH_SHORT).show()
         }
 
@@ -235,11 +235,30 @@ class AppLiveLogActivity : AppBarActivity() {
     }
 
     private fun readLocalOwnPidLogcat(pid: Int, maxLines: Int): List<String> {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                this,
+                android.Manifest.permission.READ_LOGS
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            return listOf("[App-only log mode active — reading internal module diagnostics without system-wide logcat prompt]")
+        }
         return runCatching {
             val proc = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "time", "--pid=$pid", "-t", maxLines.toString()))
-            val out = BufferedReader(InputStreamReader(proc.inputStream)).use { it.readLines() }
+            val out = mutableListOf<String>()
+            val readerThread = Thread {
+                runCatching {
+                    BufferedReader(InputStreamReader(proc.inputStream)).use { br ->
+                        br.lineSequence().take(maxLines).forEach { line ->
+                            if (line.isNotBlank()) out.add(line)
+                        }
+                    }
+                }
+            }
+            readerThread.start()
+            readerThread.join(3_000L)
             proc.destroy()
-            out.filter { it.isNotBlank() }
+            out
         }.getOrElse { listOf("[Unable to read local logcat: ${it.message}]") }
     }
 
@@ -301,7 +320,7 @@ class AppLiveLogActivity : AppBarActivity() {
         lifecycleScope.launch {
             val savedPath = withContext(Dispatchers.IO) {
                 val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-                val fileName = "ShizukuPlus_LiveLog_$ts.txt"
+                val fileName = "ShizukuXtra_LiveLog_$ts.txt"
                 val dl = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
                 runCatching {
                     if (!dl.exists()) dl.mkdirs()

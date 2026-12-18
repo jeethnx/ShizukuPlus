@@ -46,7 +46,7 @@ data class DeviceProfile(
 
 /**
  * Universally identifies any Android device's OEM, ROM flavor, SoC family, and OEM-specific
- * settings/property prefixes so Shizuku+ modules adapt automatically across all manufacturers.
+ * settings/property prefixes so Shizuku Xtra modules adapt automatically across all manufacturers.
  */
 object DeviceProfileDetector {
 

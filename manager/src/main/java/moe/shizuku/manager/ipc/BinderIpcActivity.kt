@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
 import android.text.Editable
+import android.text.InputType
 import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
@@ -27,33 +28,36 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.R
 import moe.shizuku.manager.app.AppBarActivity
 import moe.shizuku.manager.rish.RishTerminalActivity
 import moe.shizuku.manager.utils.ShizukuShell
+import moe.shizuku.manager.utils.ThemeColors
 import java.util.Locale
 
 class BinderIpcActivity : AppBarActivity() {
 
+    private enum class Tab { SERVICES, ACTIVE_BINDS, HAL_VENDOR }
+
     private lateinit var summaryText: TextView
     private lateinit var btnRefresh: MaterialButton
-    private lateinit var btnRevokeAll: MaterialButton
+    private lateinit var btnServiceCall: MaterialButton
+    private lateinit var btnBinderStats: MaterialButton
     private lateinit var searchInput: EditText
     private lateinit var tabGroup: ChipGroup
     private lateinit var progress: LinearProgressIndicator
     private lateinit var recycler: RecyclerView
 
-    private var showServices = true
+    private var activeTab = Tab.SERVICES
     private var query = ""
     private var snapshot: BinderIpcSnapshot? = null
     private val filteredServices = mutableListOf<BinderServiceInfo>()
-    private val filteredClients = mutableListOf<ShizukuClientInfo>()
+    private val filteredBinds = mutableListOf<ActiveBoundService>()
 
     private val servicesAdapter = ServicesAdapter()
-    private val clientsAdapter = ClientsAdapter()
+    private val bindsAdapter = ActiveBindsAdapter()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,7 +67,8 @@ class BinderIpcActivity : AppBarActivity() {
 
         summaryText = findViewById(R.id.ipc_summary)
         btnRefresh = findViewById(R.id.btn_ipc_refresh)
-        btnRevokeAll = findViewById(R.id.btn_ipc_revoke_all)
+        btnServiceCall = findViewById(R.id.btn_ipc_service_call)
+        btnBinderStats = findViewById(R.id.btn_ipc_binder_stats)
         searchInput = findViewById(R.id.ipc_search)
         tabGroup = findViewById(R.id.ipc_tabs)
         progress = findViewById(R.id.ipc_progress)
@@ -78,11 +83,16 @@ class BinderIpcActivity : AppBarActivity() {
         }
 
         btnRefresh.setOnClickListener { loadSnapshot() }
-        btnRevokeAll.setOnClickListener { confirmRevokeAll() }
+        btnServiceCall.setOnClickListener { showServiceCallStudioMenu() }
+        btnBinderStats.setOnClickListener { showBinderDiagnostics() }
 
         tabGroup.setOnCheckedStateChangeListener { _, checkedIds ->
-            showServices = checkedIds.contains(R.id.chip_ipc_services)
-            recycler.adapter = if (showServices) servicesAdapter else clientsAdapter
+            activeTab = when {
+                checkedIds.contains(R.id.chip_ipc_active_binds) -> Tab.ACTIVE_BINDS
+                checkedIds.contains(R.id.chip_ipc_hal) -> Tab.HAL_VENDOR
+                else -> Tab.SERVICES
+            }
+            recycler.adapter = if (activeTab == Tab.ACTIVE_BINDS) bindsAdapter else servicesAdapter
             applyFilter()
         }
 
@@ -105,14 +115,19 @@ class BinderIpcActivity : AppBarActivity() {
         }
         progress.visibility = View.VISIBLE
         lifecycleScope.launch {
-            val snap = BinderIpcEngine.inspectAll(applicationContext)
-            snapshot = snap
-            progress.visibility = View.GONE
-            val grantedCount = snap.clients.count { it.granted }
-            val lat = if (snap.pingLatencyMicros > 0) "${snap.pingLatencyMicros} µs" else "Offline"
-            summaryText.text =
-                "${snap.services.size} Binder services · ${snap.clients.size} Shizuku clients ($grantedCount granted) · API v${snap.shizukuApiVersion} · Ping $lat"
-            applyFilter()
+            try {
+                val snap = BinderIpcEngine.inspectAll()
+                if (isFinishing || isDestroyed) return@launch
+                snapshot = snap
+                val lat = if (snap.pingLatencyMicros > 0) "${snap.pingLatencyMicros} µs" else "Offline"
+                summaryText.text =
+                    "${snap.services.size} Binder services (${snap.halCount} HAL/Vendor) · ${snap.activeBinds.size} Active bound services · Ping $lat"
+                applyFilter()
+            } finally {
+                if (!isFinishing && !isDestroyed) {
+                    progress.visibility = View.GONE
+                }
+            }
         }
     }
 
@@ -121,77 +136,229 @@ class BinderIpcActivity : AppBarActivity() {
         val q = query.lowercase(Locale.ROOT)
         filteredServices.clear()
         filteredServices.addAll(
-            snap.services.filter {
-                q.isEmpty() ||
-                    it.name.lowercase(Locale.ROOT).contains(q) ||
-                    it.interfaceDesc.lowercase(Locale.ROOT).contains(q)
+            snap.services.filter { svc ->
+                val tabMatch = (activeTab != Tab.HAL_VENDOR) || (svc.domain == BinderDomain.HAL_VENDOR)
+                val qMatch = q.isEmpty() ||
+                    svc.name.lowercase(Locale.ROOT).contains(q) ||
+                    svc.interfaceDesc.lowercase(Locale.ROOT).contains(q) ||
+                    svc.domain.label.lowercase(Locale.ROOT).contains(q)
+                tabMatch && qMatch
             }
         )
-        filteredClients.clear()
-        filteredClients.addAll(
-            snap.clients.filter {
+        filteredBinds.clear()
+        filteredBinds.addAll(
+            snap.activeBinds.filter { b ->
                 q.isEmpty() ||
-                    it.label.lowercase(Locale.ROOT).contains(q) ||
-                    it.packageName.lowercase(Locale.ROOT).contains(q)
+                    b.componentName.lowercase(Locale.ROOT).contains(q) ||
+                    b.packageName.lowercase(Locale.ROOT).contains(q) ||
+                    b.detail.lowercase(Locale.ROOT).contains(q)
             }
         )
         servicesAdapter.notifyDataSetChanged()
-        clientsAdapter.notifyDataSetChanged()
+        bindsAdapter.notifyDataSetChanged()
     }
 
-    private fun inspectService(svc: BinderServiceInfo) {
-        progress.visibility = View.VISIBLE
-        lifecycleScope.launch {
-            val dump = BinderIpcEngine.dumpBinderService(svc.name)
-            progress.visibility = View.GONE
-
-            val tv = TextView(this@BinderIpcActivity).apply {
-                text = dump
-                typeface = Typeface.MONOSPACE
-                textSize = 11.5f
-                setPadding(dp(16), dp(10), dp(16), dp(10))
-                setTextIsSelectable(true)
-            }
-            val scroll = ScrollView(this@BinderIpcActivity).apply { addView(tv) }
-            MaterialAlertDialogBuilder(this@BinderIpcActivity)
-                .setTitle("${svc.name} (#${svc.index})")
-                .setView(scroll)
-                .setPositiveButton("Open in Terminal") { _, _ ->
-                    startActivity(
-                        RishTerminalActivity.createIntent(
-                            this@BinderIpcActivity,
-                            "shz-svc ${svc.name} && shz-binder ${svc.name}"
-                        )
-                    )
-                }
-                .setNeutralButton("Copy Descriptor") { _, _ ->
-                    val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                    cm.setPrimaryClip(ClipData.newPlainText("Binder Descriptor", svc.interfaceDesc))
-                    Toast.makeText(this@BinderIpcActivity, "Copied ${svc.interfaceDesc}", Toast.LENGTH_SHORT).show()
-                }
-                .setNegativeButton(android.R.string.ok, null)
-                .show()
-        }
-    }
-
-    private fun confirmRevokeAll() {
-        val clients = snapshot?.clients ?: return
-        val granted = clients.count { it.granted }
-        if (granted == 0) {
-            Toast.makeText(this, "No Shizuku clients currently granted", Toast.LENGTH_SHORT).show()
-            return
-        }
+    private fun showServiceActionsDialog(svc: BinderServiceInfo) {
+        val actions = arrayOf(
+            "Inspect Live dumpsys State",
+            "Call / Modify Binder Transaction (service call)",
+            "Copy AIDL Interface Descriptor",
+            "Open Service in Privileged Terminal"
+        )
         MaterialAlertDialogBuilder(this)
-            .setTitle("Revoke All Shizuku Clients")
-            .setMessage("Revoke Shizuku API permission from all $granted granted client app(s)?")
-            .setPositiveButton("Revoke") { _, _ ->
-                lifecycleScope.launch {
-                    val count = BinderIpcEngine.revokeAllClients(clients)
-                    Toast.makeText(this@BinderIpcActivity, "Revoked $count app(s)", Toast.LENGTH_SHORT).show()
-                    loadSnapshot()
+            .setTitle("${svc.name} (#${svc.index} · ${svc.domain.label})")
+            .setItems(actions) { _, which ->
+                when (which) {
+                    0 -> inspectServiceDump(svc)
+                    1 -> showCustomServiceCallDialog(prefillService = svc.name)
+                    2 -> {
+                        val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("Binder Descriptor", svc.interfaceDesc))
+                        Toast.makeText(this, "Copied ${svc.interfaceDesc}", Toast.LENGTH_SHORT).show()
+                    }
+                    else -> {
+                        startActivity(
+                            RishTerminalActivity.createIntent(
+                                this,
+                                "shz-svc ${svc.name} && shz-binder ${svc.name}"
+                            )
+                        )
+                    }
                 }
             }
             .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun inspectServiceDump(svc: BinderServiceInfo) {
+        progress.visibility = View.VISIBLE
+        lifecycleScope.launch {
+            val dump = try {
+                BinderIpcEngine.dumpBinderService(svc.name)
+            } finally {
+                if (!isFinishing && !isDestroyed) {
+                    progress.visibility = View.GONE
+                }
+            }
+            if (!isFinishing && !isDestroyed) {
+                showMonospaceDialog("${svc.name} (#${svc.index})", dump)
+            }
+        }
+    }
+
+    private fun showActiveBindActions(bind: ActiveBoundService) {
+        val actions = arrayOf(
+            "Stop / Unbind Service (am stop-service)",
+            "Disable Service Component (pm disable)",
+            "Re-Enable Service Component (pm enable)",
+            "Force-Stop Owner Package (${bind.packageName})",
+            "Copy Component Name"
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(bind.componentName)
+            .setItems(actions) { _, which ->
+                lifecycleScope.launch {
+                    val msg = when (which) {
+                        0 -> {
+                            val r = BinderIpcEngine.stopBoundService(bind.componentName)
+                            if (r.isSuccess) "Stopped ${bind.componentName}" else r.combined.take(100)
+                        }
+                        1 -> {
+                            val r = BinderIpcEngine.setServiceComponentEnabled(bind.componentName, enable = false)
+                            if (r.isSuccess) "Disabled ${bind.componentName}" else r.combined.take(100)
+                        }
+                        2 -> {
+                            val r = BinderIpcEngine.setServiceComponentEnabled(bind.componentName, enable = true)
+                            if (r.isSuccess) "Enabled ${bind.componentName}" else r.combined.take(100)
+                        }
+                        3 -> {
+                            val r = BinderIpcEngine.forceStopServiceOwner(bind.packageName)
+                            if (r.isSuccess) "Force-stopped ${bind.packageName}" else r.combined.take(100)
+                        }
+                        else -> {
+                            val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("Service Component", bind.componentName))
+                            "Copied ${bind.componentName}"
+                        }
+                    }
+                    if (!isFinishing && !isDestroyed) {
+                        Toast.makeText(this@BinderIpcActivity, msg, Toast.LENGTH_LONG).show()
+                        if (which in 0..3) loadSnapshot()
+                    }
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun showServiceCallStudioMenu() {
+        val presets = BinderIpcEngine.SAFE_CALL_PRESETS
+        val labels = presets.map { "${it.title}\n${it.subtitle}" }.toTypedArray() + "Custom Raw Binder Call (service call)…"
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Binder Transaction Studio")
+            .setItems(labels) { _, which ->
+                if (which < presets.size) {
+                    val p = presets[which]
+                    executeBinderCall(p.service, p.code, p.args)
+                } else {
+                    showCustomServiceCallDialog()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun showCustomServiceCallDialog(prefillService: String = "") {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), 0)
+        }
+        val svcEt = EditText(this).apply {
+            hint = "Service name (e.g. SurfaceFlinger, statusbar, activity)"
+            setText(prefillService)
+        }
+        val codeEt = EditText(this).apply {
+            hint = "Transaction code (integer, e.g. 1022)"
+            inputType = InputType.TYPE_CLASS_NUMBER
+        }
+        val argsEt = EditText(this).apply {
+            hint = "Typed Parcel args (e.g. i32 1, f 1.0, s16 hello)"
+            typeface = Typeface.MONOSPACE
+        }
+        box.addView(svcEt)
+        box.addView(codeEt)
+        box.addView(argsEt)
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Custom Binder Call (service call)")
+            .setView(box)
+            .setPositiveButton("Execute Tx") { _, _ ->
+                val svc = svcEt.text.toString().trim()
+                val code = codeEt.text.toString().trim().toIntOrNull()
+                if (svc.isBlank() || code == null) {
+                    Toast.makeText(this, "Enter service name and integer transaction code", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                executeBinderCall(svc, code, argsEt.text.toString().trim())
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun executeBinderCall(service: String, code: Int, args: String) {
+        progress.visibility = View.VISIBLE
+        lifecycleScope.launch {
+            val res = try {
+                BinderIpcEngine.callBinderService(service, code, args)
+            } finally {
+                if (!isFinishing && !isDestroyed) {
+                    progress.visibility = View.GONE
+                }
+            }
+            if (!isFinishing && !isDestroyed) {
+                showMonospaceDialog(
+                    "Parcel Result · $service #$code",
+                    "Command: service call $service $code $args\nExit: ${res.exitCode}\n\n${res.combined.ifBlank { "(empty parcel response)" }}"
+                )
+            }
+        }
+    }
+
+    private fun showBinderDiagnostics() {
+        progress.visibility = View.VISIBLE
+        lifecycleScope.launch {
+            val report = try {
+                BinderIpcEngine.inspectBinderDiagnostics()
+            } finally {
+                if (!isFinishing && !isDestroyed) {
+                    progress.visibility = View.GONE
+                }
+            }
+            if (!isFinishing && !isDestroyed) {
+                showMonospaceDialog("Binderfs & Transaction Stats", report)
+            }
+        }
+    }
+
+    private fun showMonospaceDialog(title: String, body: String) {
+        if (isFinishing || isDestroyed) return
+        val tv = TextView(this).apply {
+            text = body
+            typeface = Typeface.MONOSPACE
+            textSize = 11.5f
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            setTextIsSelectable(true)
+        }
+        val scroll = ScrollView(this).apply { addView(tv) }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(title)
+            .setView(scroll)
+            .setPositiveButton("Copy") { _, _ ->
+                val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText(title, body))
+                Toast.makeText(this, "Copied to clipboard", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(android.R.string.ok, null)
             .show()
     }
 
@@ -233,7 +400,7 @@ class BinderIpcActivity : AppBarActivity() {
                 setTextColor(resolveAttrColor(android.R.attr.textColorSecondary))
             }
             val badge = TextView(parent.context).apply {
-                textSize = 11f
+                textSize = 10.5f
                 setTypeface(typeface, Typeface.BOLD)
                 setPadding(dp(8), dp(4), dp(8), dp(4))
                 setBackgroundResource(R.drawable.bg_terminal_tab)
@@ -252,18 +419,17 @@ class BinderIpcActivity : AppBarActivity() {
             val item = filteredServices[position]
             holder.title.text = item.name
             holder.iface.text = item.interfaceDesc.ifBlank { "(anonymous binder)" }
-            holder.badge.text = "#${item.index}"
-            holder.card.setOnClickListener { inspectService(item) }
+            holder.badge.text = "${item.domain.label} #${item.index}"
+            holder.card.setOnClickListener { showServiceActionsDialog(item) }
         }
     }
 
-    private inner class ClientsAdapter : RecyclerView.Adapter<ClientsAdapter.VH>() {
+    private inner class ActiveBindsAdapter : RecyclerView.Adapter<ActiveBindsAdapter.VH>() {
         inner class VH(
             val card: MaterialCardView,
             val title: TextView,
-            val pkg: TextView,
-            val meta: TextView,
-            val toggle: MaterialSwitch
+            val detail: TextView,
+            val badge: TextView
         ) : RecyclerView.ViewHolder(card)
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
@@ -287,55 +453,41 @@ class BinderIpcActivity : AppBarActivity() {
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
             val title = TextView(parent.context).apply {
-                textSize = 15f
+                textSize = 13.5f
                 setTypeface(typeface, Typeface.BOLD)
             }
-            val pkg = TextView(parent.context).apply {
-                textSize = 12f
-                typeface = Typeface.MONOSPACE
-                setTextColor(resolveAttrColor(android.R.attr.textColorSecondary))
-            }
-            val meta = TextView(parent.context).apply {
+            val detail = TextView(parent.context).apply {
                 textSize = 11.5f
+                typeface = Typeface.MONOSPACE
                 setPadding(0, dp(3), 0, 0)
                 setTextColor(resolveAttrColor(android.R.attr.textColorSecondary))
             }
-            val toggle = MaterialSwitch(parent.context)
+            val badge = TextView(parent.context).apply {
+                textSize = 10.5f
+                setTypeface(typeface, Typeface.BOLD)
+                setPadding(dp(8), dp(4), dp(8), dp(4))
+                setBackgroundResource(R.drawable.bg_terminal_tab)
+            }
             left.addView(title)
-            left.addView(pkg)
-            left.addView(meta)
+            left.addView(detail)
             row.addView(left)
-            row.addView(toggle)
+            row.addView(badge)
             card.addView(row)
-            return VH(card, title, pkg, meta, toggle)
+            return VH(card, title, detail, badge)
         }
 
-        override fun getItemCount(): Int = filteredClients.size
+        override fun getItemCount(): Int = filteredBinds.size
 
         override fun onBindViewHolder(holder: VH, position: Int) {
-            val item = filteredClients[position]
-            holder.title.text = item.label
-            holder.pkg.text = "${item.packageName} · uid ${item.uid}"
-            holder.meta.text = "v${item.versionName} · targetSdk ${item.targetSdk} · " +
-                (if (item.v3Support) "V3 API" else "Permission API") +
-                (if (item.isSystemApp) " · System" else "")
-            holder.toggle.setOnCheckedChangeListener(null)
-            holder.toggle.isChecked = item.granted
-            holder.toggle.jumpDrawablesToCurrentState()
-            holder.toggle.setOnCheckedChangeListener { _, isChecked ->
-                lifecycleScope.launch {
-                    val ok = BinderIpcEngine.setClientGrant(item.packageName, item.uid, isChecked)
-                    if (!ok) {
-                        Toast.makeText(this@BinderIpcActivity, "Failed to update ${item.label}", Toast.LENGTH_SHORT).show()
-                    }
-                    loadSnapshot()
-                }
-            }
-            holder.card.setOnClickListener {
-                packageManager.getLaunchIntentForPackage(item.packageName)?.let { intent ->
-                    runCatching { startActivity(intent) }
-                } ?: Toast.makeText(this@BinderIpcActivity, "${item.packageName} has no launcher activity", Toast.LENGTH_SHORT).show()
-            }
+            val item = filteredBinds[position]
+            holder.title.text = item.componentName
+            holder.detail.text = item.detail
+            holder.badge.text = if (item.isForeground) "FGS · ${item.boundClients}" else "${item.boundClients} binds"
+            holder.badge.setTextColor(
+                if (item.isForeground) ThemeColors.warning(this@BinderIpcActivity)
+                else ThemeColors.info(this@BinderIpcActivity)
+            )
+            holder.card.setOnClickListener { showActiveBindActions(item) }
         }
     }
 

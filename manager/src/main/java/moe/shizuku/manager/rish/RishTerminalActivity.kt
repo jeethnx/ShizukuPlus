@@ -54,6 +54,9 @@ import kotlin.math.roundToInt
 
 class RishTerminalActivity : AppBarActivity() {
 
+    override val applyDefaultContentInsets: Boolean get() = false
+    override val constrainWideContentWidth: Boolean get() = false
+
     companion object {
         const val EXTRA_INITIAL_COMMAND = "extra_initial_command"
 
@@ -835,7 +838,7 @@ class RishTerminalActivity : AppBarActivity() {
     private fun toggleWakeLock(menuItem: MenuItem? = null) {
         if (!wakeLockHeld) {
             val pm = getSystemService(POWER_SERVICE) as PowerManager
-            val wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ShizukuPlus:TerminalWakeLock")
+            val wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ShizukuXtra:TerminalWakeLock")
             wl.setReferenceCounted(false)
             wl.acquire(4 * 60 * 60 * 1000L) // max 4h safety timeout
             wakeLock = wl
@@ -860,7 +863,7 @@ class RishTerminalActivity : AppBarActivity() {
     private fun showShellToolsDialog() {
         val items = ShellToolkitEngine.BUILTIN_CLI_TOOLS.map { "${it.first}\n${it.second}" }.toTypedArray()
         MaterialAlertDialogBuilder(this)
-            .setTitle("Shizuku+ Privileged CLI Toolkit")
+            .setTitle("Shizuku Xtra Privileged CLI Toolkit")
             .setItems(items) { _, which ->
                 val template = ShellToolkitEngine.BUILTIN_CLI_TOOLS[which].first
                 if (template.contains("<") || template.contains("[")) {
@@ -925,7 +928,7 @@ class RishTerminalActivity : AppBarActivity() {
                     showScriptActionDialog(chosen)
                 }
                 .setPositiveButton("+ New Script") { _, _ ->
-                    showEditScriptDialog(initialName = "my_script.sh", initialBody = "#!/system/bin/sh\necho \"Hello from Shizuku+\"\n")
+                    showEditScriptDialog(initialName = "my_script.sh", initialBody = "#!/system/bin/sh\necho \"Hello from Shizuku Xtra\"\n")
                 }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
@@ -1258,10 +1261,7 @@ class RishTerminalActivity : AppBarActivity() {
                 }
                 KeyEvent.KEYCODE_W -> {
                     if (sessions.size > 1) {
-                        val closing = sessions.removeAt(activeSessionIndex)
-                        closing.close()
-                        activeSessionIndex = activeSessionIndex.coerceAtMost(sessions.lastIndex)
-                        renderActiveSession()
+                        closeSessionAt(activeSessionIndex)
                     }
                     return true
                 }

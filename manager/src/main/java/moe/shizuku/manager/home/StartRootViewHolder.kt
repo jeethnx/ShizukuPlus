@@ -41,6 +41,10 @@ class StartRootViewHolder(private val binding: HomeStartRootBinding, root: View)
 
     private fun onStartClicked(v: View) {
         val context = v.context
+        if (moe.shizuku.manager.ShizukuSettings.isEmergencyKillSwitchActive()) {
+            android.widget.Toast.makeText(context, "Kill Switch is active — open Revival Options to resume", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
         val intent = Intent(context, StarterActivity::class.java).apply {
             putExtra(StarterActivity.EXTRA_IS_ROOT, true)
         }
@@ -50,7 +54,7 @@ class StartRootViewHolder(private val binding: HomeStartRootBinding, root: View)
     override fun onBind() {
         start.isEnabled = true
         restart.isEnabled = true
-        if (data!!) {
+        if (data == true) {
             start.visibility = View.GONE
             restart.visibility = View.VISIBLE
         } else {

@@ -17,6 +17,8 @@ import moe.shizuku.manager.automation.AutomationEngine
 import moe.shizuku.manager.automation.AutomationWorker
 import moe.shizuku.manager.firewall.FirewallManager
 import moe.shizuku.manager.freezer.AppFreezerManager
+import moe.shizuku.manager.health.AppLogSentinel
+import moe.shizuku.manager.health.CrashWatchdog
 import moe.shizuku.manager.health.HealthCheckWorker
 import moe.shizuku.manager.ktx.logd
 import moe.shizuku.manager.service.WatchdogService
@@ -59,17 +61,24 @@ class ShizukuApplication : Application() {
         LocaleDelegate.defaultLocale = ShizukuSettings.getLocale()
         AppCompatDelegate.setDefaultNightMode(ShizukuSettings.getNightMode())
 
-        if (ShizukuSettings.getWatchdog()) WatchdogService.start(context)
-        runCatching { HealthCheckWorker.syncSchedule(context) }
-        runCatching { AutomationWorker.syncSchedule(context) }
-        moe.shizuku.manager.authority.AuthorityEngine.markBootScanPending()
-        appScope.launch {
-            runCatching { moe.shizuku.manager.authority.AuthorityEngine.runBootPreScanIfEnabled(appContext) }
+        if (!ShizukuSettings.isEmergencyKillSwitchActive()) {
+            if (ShizukuSettings.getWatchdog()) WatchdogService.start(context)
+            moe.shizuku.manager.authority.AuthorityEngine.markBootScanPending()
+            // Defer WorkManager DB sync, logcat sentinel, and boot pre-scan off the main thread for fast cold start
+            appScope.launch {
+                runCatching { HealthCheckWorker.syncSchedule(appContext) }
+                runCatching { AppLogSentinel.start(appContext) }
+                runCatching { AutomationWorker.syncSchedule(appContext) }
+                runCatching { moe.shizuku.manager.authority.AuthorityEngine.runBootPreScanIfEnabled(appContext) }
+            }
+        } else {
+            Log.w("ShizukuApplication", "Emergency Kill Switch active — all background monitors & auto-hooks halted")
         }
 
         val pkgFilter = IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply { addDataScheme("package") }
         val pkgReceiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) {
+                if (ShizukuSettings.isEmergencyKillSwitchActive()) return
                 val pkg = intent?.data?.schemeSpecificPart ?: return
                 val replacing = intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
                 if (!replacing && ShizukuSettings.getFirewallAutoBlockNewApps()) {
@@ -94,9 +103,11 @@ class ShizukuApplication : Application() {
         }
 
         ShizukuStateMachine.addListener { state ->
+            if (ShizukuSettings.isEmergencyKillSwitchActive()) return@addListener
             if (state == ShizukuStateMachine.State.RUNNING && postConnectRunning.compareAndSet(false, true)) {
                 appScope.launch {
                     try {
+                        CrashWatchdog.autoResolveTransientBinderFaults(appContext)
                         if (ShizukuSettings.getAutoMaxPrivilegesOnConnect()) {
                             val current = PrivilegeEscalator.inspectPrivilegeLevel(appContext)
                             if (!current.isMaxedOut) {
@@ -125,6 +136,7 @@ class ShizukuApplication : Application() {
                     } catch (e: kotlinx.coroutines.CancellationException) {
                         throw e
                     } catch (t: Throwable) {
+                        CrashWatchdog.recordHandledFault(appContext, "ShizukuApplication:PostConnect", t)
                         Log.w("ShizukuApplication", "Post-connect self-heal skipped: ${t.message}")
                     } finally {
                         postConnectRunning.set(false)
@@ -134,10 +146,17 @@ class ShizukuApplication : Application() {
         }
     }
 
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        application = this
+        appContext = base.applicationContext ?: base
+    }
+
     override fun onCreate() {
         super.onCreate()
         application = this
         appContext = applicationContext
+        CrashWatchdog.install(this)
         init(this)
     }
 

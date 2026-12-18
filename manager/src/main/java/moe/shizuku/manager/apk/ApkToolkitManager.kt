@@ -26,7 +26,7 @@ data class InstalledApkItem(
  * Shizuku-Powered Silent APK Installer & Extractor Toolkit.
  * - Installs `.apk` files silently via `pm install` streamed directly through `cat <tmp> | pm install -S <size>`
  *   with optional auto-grant (`-g`), replace (`-r`), allow downgrade (`-d`), and test-only (`-t`).
- * - Extracts installed base + split APKs into `Download/ShizukuPlus_APKs/`.
+ * - Extracts installed base + split APKs into `Download/ShizukuXtra_APKs/`.
  */
 object ApkToolkitManager {
 
@@ -59,7 +59,7 @@ object ApkToolkitManager {
 
     suspend fun extractApk(context: Context, item: InstalledApkItem): String = withContext(Dispatchers.IO) {
         val dlRoot = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-        val outDir = File(dlRoot, "ShizukuPlus_APKs")
+        val outDir = File(dlRoot, "ShizukuXtra_APKs")
         val safeName = "${item.packageName}_v${item.versionName}".replace(Regex("[^a-zA-Z0-9._-]"), "_")
         val destPath = "${outDir.absolutePath}/$safeName.apk"
 
@@ -70,7 +70,7 @@ object ApkToolkitManager {
         val res = ShizukuShell.exec("mkdir -p $qDir && cp $qSrc $qDest")
         if (res.isSuccess) {
             DiagnosticsLogStore.record(TAG, "Extracted ${item.packageName} -> $destPath")
-            "Extracted to Download/ShizukuPlus_APKs/$safeName.apk"
+            "Extracted to Download/ShizukuXtra_APKs/$safeName.apk"
         } else {
             // Fallback to app-external dir if shared storage copy blocked
             val appOut = File(context.getExternalFilesDir("extracted_apks"), "$safeName.apk")

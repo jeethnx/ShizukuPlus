@@ -14,6 +14,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.asFlow
 import androidx.work.*
 import java.io.EOFException
@@ -42,6 +43,9 @@ import moe.shizuku.manager.utils.ShizukuStateMachine
 
 class AdbStartWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
+        if (ShizukuSettings.isEmergencyKillSwitchActive()) {
+            return Result.success()
+        }
         try {
             updateNotification(
                 applicationContext,
@@ -93,13 +97,18 @@ class AdbStartWorker(context: Context, params: WorkerParameters) : CoroutineWork
                         unlockReceiver = object : BroadcastReceiver() {
                             override fun onReceive(context: Context, intent: Intent) {
                                 if (intent.action == Intent.ACTION_USER_PRESENT) {
-                                    context.unregisterReceiver(this)
+                                    runCatching { context.unregisterReceiver(this) }
                                     unlockReceiver = null
                                     Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
                                 }
                             }
                         }
-                        applicationContext.registerReceiver(unlockReceiver, filter)
+                        ContextCompat.registerReceiver(
+                            applicationContext,
+                            unlockReceiver,
+                            filter,
+                            ContextCompat.RECEIVER_EXPORTED
+                        )
                     } else awaitingAuth = true
                     timeoutJob?.cancel()
                     adbMdns.stop()
@@ -124,7 +133,7 @@ class AdbStartWorker(context: Context, params: WorkerParameters) : CoroutineWork
                     adbMdns.stop()
                     timeoutJob?.cancel()
                     cr.unregisterContentObserver(observer)
-                    unlockReceiver?.let { applicationContext.unregisterReceiver(it) }
+                    unlockReceiver?.let { runCatching { applicationContext.unregisterReceiver(it) } }
                 }
             }.first()
 

@@ -1,12 +1,17 @@
 package moe.shizuku.manager.lab
 
 import android.content.pm.ApplicationInfo
+import android.graphics.Typeface
 import android.os.Bundle
 import android.text.InputType
 import android.view.MenuItem
 import android.view.View
+import android.widget.ArrayAdapter
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
@@ -84,26 +89,33 @@ class ShizukuSecretLabActivity : AppBarActivity() {
         return true
     }
 
+    private fun showReportDialog(title: String, body: String) {
+        if (isFinishing || isDestroyed) return
+        val dp = resources.displayMetrics.density
+        val tv = TextView(this).apply {
+            text = body
+            textSize = 11.5f
+            typeface = Typeface.MONOSPACE
+            setTextIsSelectable(true)
+            setPadding((18 * dp).toInt(), (12 * dp).toInt(), (18 * dp).toInt(), (12 * dp).toInt())
+        }
+        val sc = ScrollView(this).apply { addView(tv) }
+        runCatching {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(title)
+                .setView(sc)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+        }
+    }
+
     private fun setupControls() {
         findViewById<MaterialButton>(R.id.btn_lab_presets).setOnClickListener {
             if (!requireShizuku()) return@setOnClickListener
             showLabPresetsDialog()
         }
 
-        findViewById<MaterialButton>(R.id.btn_lab_dpi_custom).setOnClickListener {
-            if (!requireShizuku()) return@setOnClickListener
-            showCustomDpiDialog()
-        }
-
-        findViewById<MaterialButton>(R.id.btn_lab_display_reset).setOnClickListener {
-            if (!requireShizuku()) return@setOnClickListener
-            lifecycleScope.launch {
-                ShizukuSecretLabEngine.resetDisplay()
-                Toast.makeText(this@ShizukuSecretLabActivity, "Display size & DPI reset to stock", Toast.LENGTH_SHORT).show()
-                refreshState()
-            }
-        }
-
+        // Cloak & Stealth Suite
         findViewById<MaterialButton>(R.id.btn_lab_cloak_picker).setOnClickListener {
             if (!requireShizuku()) return@setOnClickListener
             showIconCloakDialog()
@@ -118,6 +130,140 @@ class ShizukuSecretLabActivity : AppBarActivity() {
             }
         }
 
+        findViewById<MaterialButton>(R.id.btn_lab_app_cloak).setOnClickListener {
+            if (!requireShizuku()) return@setOnClickListener
+            pickUserApp("Stealth-Cloak App (Hide from Launcher)") { name, pkg ->
+                lifecycleScope.launch {
+                    val (_, msg) = ShizukuSecretLabEngine.cloakPackage(pkg, true)
+                    Toast.makeText(this@ShizukuSecretLabActivity, "$msg ($name)", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+
+        findViewById<MaterialButton>(R.id.btn_lab_app_uncloak).setOnClickListener {
+            if (!requireShizuku()) return@setOnClickListener
+            lifecycleScope.launch {
+                val cloaked = ShizukuSecretLabEngine.listCloakedOrDisabledPackages()
+                if (isFinishing || isDestroyed) return@launch
+                if (cloaked.isEmpty()) {
+                    Toast.makeText(this@ShizukuSecretLabActivity, "No cloaked/disabled user apps found", Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+                runCatching {
+                    MaterialAlertDialogBuilder(this@ShizukuSecretLabActivity)
+                        .setTitle("Uncloak Hidden App (${cloaked.size})")
+                        .setItems(cloaked.toTypedArray()) { _, which ->
+                            val targetPkg = cloaked.getOrNull(which) ?: return@setItems
+                            lifecycleScope.launch {
+                                val (_, msg) = ShizukuSecretLabEngine.cloakPackage(targetPkg, false)
+                                if (!isFinishing && !isDestroyed) {
+                                    Toast.makeText(this@ShizukuSecretLabActivity, msg, Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show()
+                }
+            }
+        }
+
+        findViewById<MaterialButton>(R.id.btn_lab_sensor_cloak).setOnClickListener {
+            if (!requireShizuku()) return@setOnClickListener
+            pickUserApp("Apply Camera/Mic/Clipboard/GPS Cloak") { name, pkg ->
+                lifecycleScope.launch {
+                    val (_, msg) = ShizukuSecretLabEngine.applyPrivacyCloakPreset(pkg)
+                    Toast.makeText(this@ShizukuSecretLabActivity, "$name: $msg", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+
+        findViewById<MaterialButton>(R.id.btn_lab_cloak_audit).setOnClickListener {
+            if (!requireShizuku()) return@setOnClickListener
+            lifecycleScope.launch {
+                showReportDialog("Stealth & Cloak Posture Audit", ShizukuSecretLabEngine.runCloakPostureAudit())
+            }
+        }
+
+        // Reconnaissance Suite
+        findViewById<MaterialButton>(R.id.btn_lab_recon_sockets).setOnClickListener {
+            if (!requireShizuku()) return@setOnClickListener
+            lifecycleScope.launch {
+                showReportDialog("Live Network Sockets & Routes", ShizukuSecretLabEngine.reconNetworkSockets())
+            }
+        }
+
+        findViewById<MaterialButton>(R.id.btn_lab_recon_spysensors).setOnClickListener {
+            if (!requireShizuku()) return@setOnClickListener
+            lifecycleScope.launch {
+                showReportDialog("Spy Sensors, Listeners & WakeLocks", ShizukuSecretLabEngine.reconSpySensorsAndListeners())
+            }
+        }
+
+        findViewById<MaterialButton>(R.id.btn_lab_recon_surface).setOnClickListener {
+            if (!requireShizuku()) return@setOnClickListener
+            lifecycleScope.launch {
+                showReportDialog("Exported Attack Surface & Services", ShizukuSecretLabEngine.reconExportedAttackSurface())
+            }
+        }
+
+        findViewById<MaterialButton>(R.id.btn_lab_recon_radio).setOnClickListener {
+            if (!requireShizuku()) return@setOnClickListener
+            lifecycleScope.launch {
+                showReportDialog("Wi-Fi & Cellular Radio Recon", ShizukuSecretLabEngine.reconRadioEnvironment())
+            }
+        }
+
+        // Playground & Visual Studio
+        findViewById<MaterialButton>(R.id.btn_lab_dpi_custom).setOnClickListener {
+            if (!requireShizuku()) return@setOnClickListener
+            showCustomDpiDialog()
+        }
+
+        findViewById<MaterialButton>(R.id.btn_lab_display_reset).setOnClickListener {
+            if (!requireShizuku()) return@setOnClickListener
+            lifecycleScope.launch {
+                ShizukuSecretLabEngine.resetDisplay()
+                Toast.makeText(this@ShizukuSecretLabActivity, "Display size & DPI reset to stock", Toast.LENGTH_SHORT).show()
+                refreshState()
+            }
+        }
+
+        findViewById<MaterialButton>(R.id.btn_lab_demo_studio).setOnClickListener {
+            if (!requireShizuku()) return@setOnClickListener
+            showCustomDemoStudioDialog()
+        }
+
+        findViewById<MaterialButton>(R.id.btn_lab_color_vision).setOnClickListener {
+            if (!requireShizuku()) return@setOnClickListener
+            showColorVisionDialog()
+        }
+
+        findViewById<MaterialButton>(R.id.btn_lab_font_scale).setOnClickListener {
+            if (!requireShizuku()) return@setOnClickListener
+            showFontScaleDialog()
+        }
+
+        findViewById<MaterialButton>(R.id.btn_lab_easter_egg).setOnClickListener {
+            if (!requireShizuku()) return@setOnClickListener
+            val items = arrayOf(
+                "Android OS Easter Egg (PlatLogo)" to "easter_egg",
+                "Hidden Radio & Phone Testing (*#*#4636#*#*)" to "radio_testing",
+                "Hidden SystemUI Demo Mode Panel" to "systemui_tuner",
+                "Android Notification History Log" to "notif_log"
+            )
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Launch Hidden OS Target")
+                .setItems(items.map { it.first }.toTypedArray()) { _, which ->
+                    lifecycleScope.launch {
+                        val res = ShizukuSecretLabEngine.launchHiddenLabTarget(items[which].second)
+                        if (!res.isSuccess) {
+                            Toast.makeText(this@ShizukuSecretLabActivity, res.combined.take(100), Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+                .show()
+        }
+
         bindSwitch(swFreeform) { checked -> ShizukuSecretLabEngine.setGlobalInt("enable_freeform_support", if (checked) 1 else 0) }
         bindSwitch(swResizable) { checked -> ShizukuSecretLabEngine.setGlobalInt("force_resizable_activities", if (checked) 1 else 0) }
         bindSwitch(swDesktop) { checked -> ShizukuSecretLabEngine.setGlobalInt("force_desktop_mode_on_external_displays", if (checked) 1 else 0) }
@@ -126,7 +272,6 @@ class ShizukuSecretLabActivity : AppBarActivity() {
         bindSwitch(swMuteHeadsUp) { checked -> ShizukuSecretLabEngine.setGlobalInt("heads_up_notifications_enabled", if (checked) 0 else 1) }
         bindSwitch(swStayAwake) { checked -> ShizukuSecretLabEngine.setGlobalInt("stay_on_while_plugged_in", if (checked) 7 else 0) }
 
-        // Experimental Load More switches
         bindSwitch(swMonochrome) { checked -> ShizukuSecretLabEngine.setMonochromeFocus(checked) }
         bindSwitch(swRefreshOverlay) { checked -> ShizukuSecretLabEngine.setShowRefreshRateOverlay(checked) }
         bindSwitch(swShowTouches) { checked -> ShizukuSecretLabEngine.setSystemInt("show_touches", if (checked) 1 else 0) }
@@ -292,11 +437,7 @@ class ShizukuSecretLabActivity : AppBarActivity() {
             if (!requireShizuku()) return@setOnClickListener
             lifecycleScope.launch {
                 val report = ShizukuSecretLabEngine.getThermalAndBinderTelemetry()
-                MaterialAlertDialogBuilder(this@ShizukuSecretLabActivity)
-                    .setTitle("Kernel, SELinux & Thermal Telemetry")
-                    .setMessage(report)
-                    .setPositiveButton(android.R.string.ok, null)
-                    .show()
+                showReportDialog("Kernel, SELinux & Thermal Telemetry", report)
             }
         }
 
@@ -304,7 +445,7 @@ class ShizukuSecretLabActivity : AppBarActivity() {
             if (!requireShizuku()) return@setOnClickListener
             MaterialAlertDialogBuilder(this)
                 .setTitle("Reset All Secret Lab Overrides?")
-                .setMessage("Restores stock display DPI/size, battery readings, Deep Doze, monochrome, GPU HUD, Demo Mode & UI toggles.")
+                .setMessage("Restores stock display DPI/size, battery readings, Deep Doze, color filters, font scale, GPU HUD, Demo Mode & UI toggles.")
                 .setPositiveButton("Reset All") { _, _ ->
                     lifecycleScope.launch {
                         val msg = ShizukuSecretLabEngine.resetAllLabOverrides()
@@ -315,6 +456,104 @@ class ShizukuSecretLabActivity : AppBarActivity() {
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
         }
+    }
+
+    private fun showCustomDemoStudioDialog() {
+        val dp = resources.displayMetrics.density
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((20 * dp).toInt(), (10 * dp).toInt(), (20 * dp).toInt(), 0)
+        }
+        val clockEt = EditText(this).apply {
+            hint = "Clock HHMM (e.g. 0941 or 1337)"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText("0941")
+        }
+        val batEt = EditText(this).apply {
+            hint = "Battery % (0–100)"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText("100")
+        }
+        val nets = arrayOf("5g", "lte", "4g", "3g", "hide")
+        val netSpin = Spinner(this).apply {
+            adapter = ArrayAdapter(this@ShizukuSecretLabActivity, android.R.layout.simple_spinner_dropdown_item, nets)
+        }
+        val plugCb = CheckBox(this).apply { text = "Show charging lightning icon" }
+        val hideNotifCb = CheckBox(this).apply {
+            text = "Hide all status bar notifications"
+            isChecked = true
+        }
+        box.addView(clockEt)
+        box.addView(batEt)
+        box.addView(netSpin)
+        box.addView(plugCb)
+        box.addView(hideNotifCb)
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Custom Demo Mode Studio")
+            .setView(box)
+            .setPositiveButton("Activate") { _, _ ->
+                lifecycleScope.launch {
+                    ShizukuSecretLabEngine.applyCustomDemoMode(
+                        hhmm = clockEt.text.toString().trim().ifBlank { "1200" },
+                        batteryPct = batEt.text.toString().toIntOrNull() ?: 100,
+                        plugged = plugCb.isChecked,
+                        networkType = nets[netSpin.selectedItemPosition],
+                        hideNotifications = hideNotifCb.isChecked
+                    )
+                    Toast.makeText(this@ShizukuSecretLabActivity, "Custom Demo Bar applied", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNeutralButton("Exit Demo Mode") { _, _ ->
+                lifecycleScope.launch {
+                    ShizukuSecretLabEngine.setCleanDemoModeStatusBar(false)
+                    Toast.makeText(this@ShizukuSecretLabActivity, "Exited Demo Mode", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun showColorVisionDialog() {
+        val items = arrayOf(
+            "Normal (Off)" to -1,
+            "Monochrome / E-Ink Grayscale" to 0,
+            "Protanomaly (Red-Weak Filter)" to 11,
+            "Deuteranomaly (Green-Weak Filter)" to 12,
+            "Tritanomaly (Blue-Yellow Filter)" to 13,
+            "Full Color Inversion (Negative)" to 99
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Display Color Filter / Daltonizer")
+            .setItems(items.map { it.first }.toTypedArray()) { _, which ->
+                lifecycleScope.launch {
+                    ShizukuSecretLabEngine.setColorVisionMode(items[which].second)
+                    Toast.makeText(this@ShizukuSecretLabActivity, "Applied: ${items[which].first}", Toast.LENGTH_SHORT).show()
+                    refreshState()
+                }
+            }
+            .show()
+    }
+
+    private fun showFontScaleDialog() {
+        val items = arrayOf(
+            "0.85x (Ultra Compact)" to 0.85f,
+            "0.92x (Compact)" to 0.92f,
+            "1.00x (Android Stock)" to 1.0f,
+            "1.12x (Comfortable Large)" to 1.12f,
+            "1.25x (Extra Large)" to 1.25f,
+            "1.35x (Max Reading)" to 1.35f
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle("System Font Scale")
+            .setItems(items.map { it.first }.toTypedArray()) { _, which ->
+                lifecycleScope.launch {
+                    ShizukuSecretLabEngine.setFontScale(items[which].second)
+                    Toast.makeText(this@ShizukuSecretLabActivity, "Font Scale -> ${items[which].second}x", Toast.LENGTH_SHORT).show()
+                    refreshState()
+                }
+            }
+            .show()
     }
 
     private fun pickUserApp(title: String, onPicked: (String, String) -> Unit) {
@@ -378,12 +617,13 @@ class ShizukuSecretLabActivity : AppBarActivity() {
         }
         lifecycleScope.launch {
             val snap = ShizukuSecretLabEngine.inspectState()
-            displayInfo.text = "${snap.sizeInfo}\n${snap.densityInfo}"
+            if (isFinishing || isDestroyed) return@launch
+            displayInfo.text = "${snap.sizeInfo}\n${snap.densityInfo} · Font ${snap.fontScale}x"
             currentCloaked = snap.cloakedIcons
             cloakedInfo.text = if (currentCloaked.isEmpty()) {
-                "No status bar icons hidden · Tap to cloak icons cleanly"
+                "No status bar icons cloaked · Hide icons, stealth-cloak apps, or run stealth audit."
             } else {
-                "Cloaked (${currentCloaked.size}): ${currentCloaked.sorted().joinToString(", ")}"
+                "Cloaked Icons (${currentCloaked.size}): ${currentCloaked.sorted().joinToString(", ")}"
             }
             dozeInfo.text = "Deep Doze State: ${snap.dozeState}"
 
@@ -419,7 +659,7 @@ class ShizukuSecretLabActivity : AppBarActivity() {
         }
         MaterialAlertDialogBuilder(this)
             .setTitle("Override Display Density (DPI)")
-            .setMessage("Higher DPI = larger UI, Lower DPI = sharper/more compact UI. Tap 'Reset Stock' anytime to revert.")
+            .setMessage("Higher DPI = larger UI, Lower DPI = sharper/more compact UI. Tap 'Reset Display' anytime to revert.")
             .setView(box)
             .setPositiveButton("Apply DPI") { _, _ ->
                 val dpi = input.text.toString().toIntOrNull()

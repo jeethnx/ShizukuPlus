@@ -10,8 +10,13 @@ import moe.shizuku.manager.service.WatchdogService
 class BootCompleteReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        ShizukuSettings.initialize(context)
+        if (ShizukuSettings.isEmergencyKillSwitchActive()) {
+            Log.w("BootCompleteReceiver", "Emergency Kill Switch active — skipping boot auto-start")
+            return
+        }
 
         ShizukuReceiverStarter.start(context)
-        if(ShizukuSettings.getWatchdog()) WatchdogService.start(context)
+        if (ShizukuSettings.getWatchdog()) WatchdogService.start(context)
     }
 }

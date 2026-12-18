@@ -1,5 +1,5 @@
 name: Bug Report
-description: Report a bug of Shizuku
+description: Report a bug of ShizukuXtra
 labels: bug
 
 body:
@@ -8,13 +8,13 @@ body:
     attributes:
       label: Before You Begin
       options:
-        - label: I am reporting an issue with Shizuku itself, NOT an issue about compatibility with another app
+        - label: I am reporting an issue with ShizukuXtra itself, NOT an issue about compatibility with another app
           required: true
         - label: I read the [wiki](https://github.com/thedjchi/Shizuku/wiki#troubleshooting) and followed all relevant troubleshooting steps
           required: true
-        - label: I searched through all [issues](https://github.com/thedjchi/Shizuku/issues) and confirmed that this is a new bug
+        - label: I searched through all [issues](https://github.com/jeethnx/ShizukuXtra/issues) and confirmed that this is a new bug
           required: true
-        - label: I am using the latest version of Shizuku
+        - label: I am using the latest version of ShizukuXtra
           required: true
 
   - type: checkboxes

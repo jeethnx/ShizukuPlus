@@ -9,23 +9,28 @@ import java.util.Locale
 object DiagnosticsLogStore {
     private const val KEY_LOGS = "shizuku_crash_logs"
     private const val MAX_ENTRIES = 60
+    private val lock = Any()
 
     fun record(tag: String, message: String) {
-        try {
-            val prefs = ShizukuSettings.getPreferences() ?: return
-            val ts = SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(Date())
-            val entry = "[$ts] [$tag] $message"
-            val list = getEntries().toMutableList()
-            list.add(0, entry)
-            while (list.size > MAX_ENTRIES) list.removeAt(list.lastIndex)
-            val arr = JSONArray()
-            list.forEach { arr.put(it) }
-            prefs.edit().putString(KEY_LOGS, arr.toString()).apply()
-        } catch (_: Throwable) {
+        synchronized(lock) {
+            try {
+                val prefs = ShizukuSettings.getPreferences() ?: return
+                val ts = SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(Date())
+                val entry = "[$ts] [$tag] $message"
+                val list = getEntriesLocked().toMutableList()
+                list.add(0, entry)
+                while (list.size > MAX_ENTRIES) list.removeAt(list.lastIndex)
+                val arr = JSONArray()
+                list.forEach { arr.put(it) }
+                prefs.edit().putString(KEY_LOGS, arr.toString()).apply()
+            } catch (_: Throwable) {
+            }
         }
     }
 
-    fun getEntries(): List<String> {
+    fun getEntries(): List<String> = synchronized(lock) { getEntriesLocked() }
+
+    private fun getEntriesLocked(): List<String> {
         val raw = ShizukuSettings.getPreferences()?.getString(KEY_LOGS, null) ?: return emptyList()
         return try {
             val arr = JSONArray(raw)
@@ -36,6 +41,8 @@ object DiagnosticsLogStore {
     }
 
     fun clear() {
-        ShizukuSettings.getPreferences()?.edit()?.remove(KEY_LOGS)?.apply()
+        synchronized(lock) {
+            ShizukuSettings.getPreferences()?.edit()?.remove(KEY_LOGS)?.apply()
+        }
     }
 }

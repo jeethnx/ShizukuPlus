@@ -78,7 +78,7 @@ public class ThemeHelper {
     }
 
     /**
-     * Returns [circleColor, hexagonColor] for the Shizuku+ boot animation so the emblem
+     * Returns [circleColor, hexagonColor] for the Shizuku Xtra boot animation so the emblem
      * matches whichever color theme is currently active in the app, while keeping the
      * cat and "+" pure white.
      */

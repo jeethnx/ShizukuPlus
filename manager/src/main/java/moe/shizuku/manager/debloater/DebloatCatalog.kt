@@ -30,7 +30,7 @@ object DebloatCatalog {
         "com.android.packageinstaller" to DebloatInfo(SafetyLevel.UNSAFE, "Package installer UI."),
         "com.google.android.packageinstaller" to DebloatInfo(SafetyLevel.UNSAFE, "Google Package Installer."),
         "com.android.shell" to DebloatInfo(SafetyLevel.UNSAFE, "ADB shell & Shizuku backend UID. Never disable."),
-        "moe.shizuku.privileged.api" to DebloatInfo(SafetyLevel.UNSAFE, "Shizuku+ manager app."),
+        "moe.shizuku.privileged.api" to DebloatInfo(SafetyLevel.UNSAFE, "Shizuku Xtra manager app."),
         "com.android.keychain" to DebloatInfo(SafetyLevel.UNSAFE, "System credential & certificate storage."),
         "com.android.webview" to DebloatInfo(SafetyLevel.UNSAFE, "System WebView engine used by apps."),
         "com.google.android.webview" to DebloatInfo(SafetyLevel.UNSAFE, "Android System WebView."),
@@ -164,7 +164,7 @@ object DebloatCatalog {
                 .build()
             val req = okhttp3.Request.Builder()
                 .url(UAD_NG_URL)
-                .header("User-Agent", "ShizukuPlus/13.7 (Canta UAD-ng Sync)")
+                .header("User-Agent", "ShizukuXtra/13.7 (Canta UAD-ng Sync)")
                 .build()
             val body = client.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")

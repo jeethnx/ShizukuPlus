@@ -374,28 +374,6 @@ class DebloaterActivity : AppBarActivity() {
                 updateBatchBar()
                 true
             }
-            R.id.action_debloater_backup_preset -> {
-                lifecycleScope.launch {
-                    val msg = runCatching { DebloaterRepository.exportEncryptedDebloatPreset(applicationContext) }
-                        .getOrElse { "Vault backup failed: ${it.message}" }
-                    Toast.makeText(this@DebloaterActivity, msg, Toast.LENGTH_LONG).show()
-                }
-                true
-            }
-            R.id.action_debloater_restore_preset -> {
-                progressBar.visibility = View.VISIBLE
-                lifecycleScope.launch {
-                    val res = runCatching { DebloaterRepository.restoreFromEncryptedDebloatPreset(applicationContext) }
-                        .getOrNull()
-                    if (res == null || (res.first == 0 && res.second == 0)) {
-                        Toast.makeText(this@DebloaterActivity, "No encrypted preset found yet", Toast.LENGTH_SHORT).show()
-                    } else {
-                        Toast.makeText(this@DebloaterActivity, "Restored ${res.first} packages (${res.second} failed)", Toast.LENGTH_LONG).show()
-                    }
-                    reloadApps()
-                }
-                true
-            }
             else -> super.onOptionsItemSelected(item)
         }
     }

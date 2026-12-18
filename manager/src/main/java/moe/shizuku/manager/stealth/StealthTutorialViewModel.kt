@@ -80,8 +80,10 @@ class StealthTutorialViewModel(
                 val apk =
                     when (apkType) {
                         ApkType.CLONE -> {
+                            val targetPkg = _packageName ?: app.packageName.appendRandomSuffix()
+                            _packageName = targetPkg
                             File(app.applicationInfo.sourceDir)
-                                .changePackageName(_packageName!!, maybeCreateSigningKey = true)
+                                .changePackageName(targetPkg, maybeCreateSigningKey = true)
                         }
                         ApkType.STUB -> createStubApk(ORIGINAL_PACKAGE_NAME)
                     }

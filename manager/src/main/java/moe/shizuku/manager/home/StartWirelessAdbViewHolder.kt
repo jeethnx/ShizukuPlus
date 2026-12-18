@@ -50,6 +50,10 @@ class StartWirelessAdbViewHolder(binding: HomeStartWirelessAdbBinding, root: Vie
         }
 
         fun start (context: Context, scope: CoroutineScope) {
+            if (ShizukuSettings.isEmergencyKillSwitchActive()) {
+                Toast.makeText(context, "Kill Switch is active — open Revival Options to resume", Toast.LENGTH_LONG).show()
+                return
+            }
             if (ShizukuStateMachine.get() == ShizukuStateMachine.State.STARTING) {
                 Toast.makeText(context, context.getString(R.string.toast_shizuku_already_starting), Toast.LENGTH_SHORT).show()
                 return

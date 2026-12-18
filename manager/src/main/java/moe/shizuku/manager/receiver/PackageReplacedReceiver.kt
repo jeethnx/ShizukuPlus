@@ -16,7 +16,7 @@ import moe.shizuku.manager.utils.ShizukuStateMachine
 import rikka.shizuku.Shizuku
 
 /**
- * Triggered automatically after Shizuku+ is updated in-place.
+ * Triggered automatically after Shizuku Xtra is updated in-place.
  * Re-attaches Watchdog if enabled and silently auto-fetches Wireless Debugging
  * using the existing saved ADB key without requiring re-pairing.
  */
@@ -26,7 +26,12 @@ class PackageReplacedReceiver : BroadcastReceiver() {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
 
         val appContext = context.applicationContext
-        Log.i("PackageReplacedReceiver", "Shizuku+ updated; checking Wireless ADB auto-fetch")
+        if (ShizukuSettings.isEmergencyKillSwitchActive()) {
+            Log.i("PackageReplacedReceiver", "App updated while Kill Switch is active; keeping all services halted")
+            DiagnosticsLogStore.record("KillSwitch", "App updated while Kill Switch active; suppressed Watchdog & ADB auto-start")
+            return
+        }
+        Log.i("PackageReplacedReceiver", "Shizuku Xtra updated; checking Wireless ADB auto-fetch")
         DiagnosticsLogStore.record("Update", "App updated; preserving paired ADB key & checking Wireless ADB")
 
         if (ShizukuSettings.getWatchdog()) {

@@ -20,11 +20,19 @@ data class BootReceiverComponent(
     val isEnabled: Boolean
 )
 
+data class ScheduledJobEntry(
+    val jobId: Int,
+    val uidTag: String,
+    val serviceName: String,
+    val timingHint: String = ""
+)
+
 data class ScheduledJobSummary(
     val packageName: String,
     val appLabel: String,
     val jobCount: Int,
-    val sampleJob: String
+    val sampleJob: String,
+    val jobs: List<ScheduledJobEntry> = emptyList()
 )
 
 /**
@@ -91,32 +99,59 @@ object AutoStartManager {
     suspend fun loadScheduledJobs(context: Context): List<ScheduledJobSummary> = withContext(Dispatchers.IO) {
         if (!ShizukuShell.isAvailable()) return@withContext emptyList()
         val pm = context.packageManager
-        val out = ShizukuShell.exec("dumpsys jobscheduler 2>/dev/null | grep -E 'JOB #[0-9a-zA-Z]+/' | head -n 400").stdout
+        val out = ShizukuShell.exec(
+            "dumpsys jobscheduler 2>/dev/null | grep -E 'JOB #[0-9a-zA-Z]+/|Timing:|Required constraints:|Periodic:' | head -n 1600",
+            timeoutMs = 10_000L
+        ).stdout
 
         // Line format: JOB #u0a321/1002: 3f4a12 com.example.app/.SyncJobService
-        val regex = Regex("""JOB\s+#[^:]+:\s+[0-9a-fA-F]+\s+([a-zA-Z0-9_.]+)/([^\s]+)""")
-        val counts = LinkedHashMap<String, Pair<Int, String>>()
-        out.lineSequence().forEach { line ->
-            val m = regex.find(line) ?: return@forEach
-            val pkg = m.groupValues[1]
-            val svc = m.groupValues[2]
-            val prev = counts[pkg]
-            if (prev == null) {
-                counts[pkg] = 1 to svc
-            } else {
-                counts[pkg] = (prev.first + 1) to prev.second
+        val jobRegex = Regex("""JOB\s+#([^/]+)/(-?\d+):\s+[0-9a-fA-F]+\s+([a-zA-Z0-9_.]+)/([^\s]+)""")
+        val grouped = LinkedHashMap<String, MutableList<ScheduledJobEntry>>()
+        var lastPkg: String? = null
+
+        out.lineSequence().forEach { raw ->
+            val line = raw.trim()
+            val m = jobRegex.find(line)
+            if (m != null) {
+                val uidTag = m.groupValues[1]
+                val jobId = m.groupValues[2].toIntOrNull() ?: 0
+                val pkg = m.groupValues[3]
+                val svc = m.groupValues[4]
+                val list = grouped.getOrPut(pkg) { mutableListOf() }
+                if (list.none { it.jobId == jobId && it.serviceName == svc }) {
+                    list.add(ScheduledJobEntry(jobId = jobId, uidTag = uidTag, serviceName = svc))
+                }
+                lastPkg = pkg
+                return@forEach
+            }
+            val pkg = lastPkg ?: return@forEach
+            val list = grouped[pkg] ?: return@forEach
+            if (list.isNotEmpty()) {
+                val idx = list.lastIndex
+                val prev = list[idx]
+                if (prev.timingHint.length < 110 &&
+                    (line.startsWith("Required constraints:") || line.startsWith("Periodic:") || line.startsWith("Timing:"))
+                ) {
+                    val snippet = line.replace("Required constraints:", "Req:")
+                        .replace("Timing:", "Time:")
+                        .take(90)
+                    val merged = if (prev.timingHint.isBlank()) snippet else "${prev.timingHint} · $snippet"
+                    list[idx] = prev.copy(timingHint = merged.take(120))
+                }
             }
         }
 
-        counts.entries.map { (pkg, pair) ->
+        grouped.entries.map { (pkg, entries) ->
             val label = runCatching {
                 pm.getApplicationInfo(pkg, 0).loadLabel(pm).toString()
             }.getOrDefault(pkg)
+            val sortedEntries = entries.sortedBy { it.jobId }
             ScheduledJobSummary(
                 packageName = pkg,
                 appLabel = label,
-                jobCount = pair.first,
-                sampleJob = pair.second
+                jobCount = sortedEntries.size,
+                sampleJob = sortedEntries.firstOrNull()?.serviceName.orEmpty(),
+                jobs = sortedEntries
             )
         }.sortedByDescending { it.jobCount }
     }
@@ -128,7 +163,7 @@ object AutoStartManager {
         enable: Boolean
     ): ShellResult = withContext(Dispatchers.IO) {
         if (packageName == context.packageName) {
-            return@withContext ShellResult(-1, "", "Protected Shizuku+ component")
+            return@withContext ShellResult(-1, "", "Protected Shizuku Xtra component")
         }
         val comp = ShizukuShell.shellQuote("$packageName/$className")
         val cmd = if (enable) {
@@ -144,7 +179,35 @@ object AutoStartManager {
     suspend fun cancelJobsForPackage(packageName: String): ShellResult = withContext(Dispatchers.IO) {
         val q = ShizukuShell.shellQuote(packageName)
         val res = ShizukuShell.exec("cmd jobscheduler cancel --user 0 $q")
-        DiagnosticsLogStore.record("AutoStart", "Cancelled JobScheduler jobs for $packageName (ok=${res.isSuccess})")
+        DiagnosticsLogStore.record("AutoStart", "Cancelled all JobScheduler jobs for $packageName (ok=${res.isSuccess})")
+        res
+    }
+
+    suspend fun cancelSpecificJobs(packageName: String, jobIds: List<Int>): Pair<Int, String> = withContext(Dispatchers.IO) {
+        val q = ShizukuShell.shellQuote(packageName)
+        var cancelled = 0
+        val errors = mutableListOf<String>()
+        for (id in jobIds.distinct()) {
+            val res = ShizukuShell.exec("cmd jobscheduler cancel --user 0 $q $id 2>&1")
+            if (res.isSuccess) {
+                cancelled++
+            } else {
+                errors.add("#$id: ${res.combined.take(60)}")
+            }
+        }
+        DiagnosticsLogStore.record("AutoStart", "Cancelled $cancelled/${jobIds.size} specific jobs for $packageName")
+        val msg = if (errors.isEmpty()) {
+            "Cancelled $cancelled job(s) for $packageName"
+        } else {
+            "Cancelled $cancelled/${jobIds.size} (${errors.first()})"
+        }
+        cancelled to msg
+    }
+
+    suspend fun forceRunJob(packageName: String, jobId: Int): ShellResult = withContext(Dispatchers.IO) {
+        val q = ShizukuShell.shellQuote(packageName)
+        val res = ShizukuShell.exec("cmd jobscheduler run -f --user 0 $q $jobId 2>&1")
+        DiagnosticsLogStore.record("AutoStart", "Force-ran job #$jobId for $packageName (ok=${res.isSuccess})")
         res
     }
 }

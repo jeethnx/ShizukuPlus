@@ -14,12 +14,16 @@
         android:orientation="vertical"
         android:paddingHorizontal="16dp"
         android:paddingTop="12dp"
-        android:paddingBottom="24dp">
+        android:paddingBottom="28dp">
 
+        <!-- Hero Card: Kernel Identity, Boot & Build Fingerprint -->
         <com.google.android.material.card.MaterialCardView
+            android:id="@+id/kernel_hero_card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:cardCornerRadius="16dp"
+            android:clickable="true"
+            android:focusable="true"
+            app:cardCornerRadius="20dp"
             app:cardElevation="0dp"
             app:strokeWidth="0dp"
             app:cardBackgroundColor="?attr/colorSurfaceContainerHigh">
@@ -33,34 +37,390 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="PSI Stalls &amp; VM Paging Telemetry"
+                    android:text="Kernel Identity, LSM, Boot, Build"
                     android:textAppearance="?attr/textAppearanceTitleMedium"
                     android:textStyle="bold" />
 
                 <TextView
-                    android:id="@+id/kernel_mem_text"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="Tap any telemetry card or button to expand extension details"
+                    android:textAppearance="?attr/textAppearanceLabelSmall"
+                    android:textColor="?android:attr/textColorSecondary" />
+
+                <TextView
+                    android:id="@+id/kernel_identity_text"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:fontFamily="monospace"
-                    android:textSize="12sp"
-                    android:text="Sampling PSI, /proc/vmstat, and entropy…" />
+                    android:textSize="11.5sp"
+                    android:text="Inspecting kernel version, Boot ID, LSM stack, GKI build, uptime &amp; Verified Boot…" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btn_kernel_refresh"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="Resample Kernel Telemetry" />
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_kernel_refresh"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="4dp"
+                        android:layout_weight="1"
+                        android:text="Resample"
+                        android:textSize="12sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_kernel_live"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="4dp"
+                        android:layout_weight="1"
+                        android:text="Live 3s"
+                        android:textSize="12sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_kernel_copy"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:layout_weight="1"
+                        android:text="Export"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_kernel_trim_ram"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:text="Compact RAM"
+                        android:textSize="12sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_kernel_fstrim"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:text="Run FSTRIM"
+                        android:textSize="12sp" />
+                </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <com.google.android.material.card.MaterialCardView
+        <!-- GPU Clocks, Load & Memory -->
+        <TextView
+            android:id="@+id/kernel_gpu_header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            app:cardCornerRadius="16dp"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="6dp"
+            android:text="GPU Clocks, Utilization, Power Level"
+            android:textAppearance="?attr/textAppearanceTitleSmall"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/kernel_gpu_table"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_terminal_tab"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:fontFamily="monospace"
+            android:padding="12dp"
+            android:textSize="11.5sp"
+            android:text="Sampling Adreno KGSL / Mali / SurfaceFlinger telemetry…" />
+
+        <!-- Memory, ZRAM, Buddy Allocator & VM Sysctls -->
+        <TextView
+            android:id="@+id/kernel_mem_zram_header"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="6dp"
+            android:text="Memory, ZRAM Compression, Buddy Allocator, VM Sysctls"
+            android:textAppearance="?attr/textAppearanceTitleSmall"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/kernel_mem_zram_table"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_terminal_tab"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:fontFamily="monospace"
+            android:padding="12dp"
+            android:textSize="11.5sp"
+            android:text="Sampling /proc/meminfo, zram0, buddyinfo, /proc/sys/vm…" />
+
+        <!-- PSI Stalls & VM Paging Counters -->
+        <TextView
+            android:id="@+id/kernel_mem_header"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="6dp"
+            android:text="PSI Stalls, VM Paging, Entropy Pool"
+            android:textAppearance="?attr/textAppearanceTitleSmall"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/kernel_mem_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_terminal_tab"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:fontFamily="monospace"
+            android:padding="12dp"
+            android:textSize="11.5sp"
+            android:text="Sampling PSI, /proc/vmstat…" />
+
+        <!-- CPU Cores, Scheduler, IRQs & Thermal Zones -->
+        <TextView
+            android:id="@+id/kernel_cpu_thermal_header"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="6dp"
+            android:text="CPU Clusters, Governors, Scheduler, IRQs, Thermals"
+            android:textAppearance="?attr/textAppearanceTitleSmall"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/kernel_cpu_thermal_table"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_terminal_tab"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:fontFamily="monospace"
+            android:padding="12dp"
+            android:textSize="11.5sp"
+            android:text="Sampling CPU clusters, interrupts, thermal zones…" />
+
+        <!-- CPU Frequency Policy Domains & Thermal Cooling Devices -->
+        <TextView
+            android:id="@+id/kernel_cooling_policy_header"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="6dp"
+            android:text="CPU Frequency Policies &amp; Thermal Cooling Devices"
+            android:textAppearance="?attr/textAppearanceTitleSmall"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/kernel_cooling_policy_table"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_terminal_tab"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:fontFamily="monospace"
+            android:padding="12dp"
+            android:textSize="11.5sp"
+            android:text="Sampling cpufreq policy domains &amp; thermal cooling states…" />
+
+        <!-- CPU Cache Hierarchy & Idle States -->
+        <TextView
+            android:id="@+id/kernel_cpu_cache_header"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="6dp"
+            android:text="CPU L1/L2/L3 Cache Hierarchy, Cpuidle States"
+            android:textAppearance="?attr/textAppearanceTitleSmall"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/kernel_cpu_cache_table"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_terminal_tab"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:fontFamily="monospace"
+            android:padding="12dp"
+            android:textSize="11.5sp"
+            android:text="Sampling CPU cache topology &amp; deep idle states…" />
+
+        <!-- Clocksources, HW RNG, SoftIRQs, DMA-BUF & Binder -->
+        <TextView
+            android:id="@+id/kernel_clocks_softirq_header"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="6dp"
+            android:text="Clocksources, HW RNG, SoftIRQs, DMA-BUF &amp; Binder"
+            android:textAppearance="?attr/textAppearanceTitleSmall"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/kernel_clocks_softirq_table"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_terminal_tab"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:fontFamily="monospace"
+            android:padding="12dp"
+            android:textSize="11.5sp"
+            android:text="Sampling clocksources, HW RNG, /proc/softirqs, DMA-BUF &amp; /dev/binderfs…" />
+
+        <!-- Hardware Crypto, Suspend & Wake Locks -->
+        <TextView
+            android:id="@+id/kernel_crypto_power_header"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="6dp"
+            android:text="Hardware Crypto Accelerators, Suspend, Wake Locks"
+            android:textAppearance="?attr/textAppearanceTitleSmall"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/kernel_crypto_power_table"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_terminal_tab"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:fontFamily="monospace"
+            android:padding="12dp"
+            android:textSize="11.5sp"
+            android:text="Sampling /proc/crypto, suspend stats, wake locks…" />
+
+        <!-- Kernel Network Stack, TCP/BPF, Conntrack & Interface Counters -->
+        <TextView
+            android:id="@+id/kernel_net_header"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="6dp"
+            android:text="Kernel Network Stack, TCP/BPF, Conntrack &amp; Sockets"
+            android:textAppearance="?attr/textAppearanceTitleSmall"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/kernel_net_table"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_terminal_tab"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:fontFamily="monospace"
+            android:padding="12dp"
+            android:textSize="11.5sp"
+            android:text="Sampling TCP congestion control, BPF JIT, conntrack, sockstat, net/dev…" />
+
+        <!-- Block I/O Schedulers, Loaded Modules & Mounts -->
+        <TextView
+            android:id="@+id/kernel_storage_modules_header"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="6dp"
+            android:text="Block I/O Schedulers, Loaded Modules, Mounts"
+            android:textAppearance="?attr/textAppearanceTitleSmall"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/kernel_storage_modules_table"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_terminal_tab"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:fontFamily="monospace"
+            android:padding="12dp"
+            android:textSize="11.5sp"
+            android:text="Sampling block queues, /sys/module, /proc/mounts…" />
+
+        <!-- Kernel Hardening, Security Sysctls & Cgroups -->
+        <TextView
+            android:id="@+id/kernel_hardening_header"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="6dp"
+            android:text="Kernel Hardening Sysctls, Seccomp, Cgroups"
+            android:textAppearance="?attr/textAppearanceTitleSmall"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/kernel_hardening_table"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_terminal_tab"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:fontFamily="monospace"
+            android:padding="12dp"
+            android:textSize="11.5sp"
+            android:text="Sampling ASLR, kptr_restrict, bpf, cgroups…" />
+
+        <!-- Kernel Cmdline & Build Config Flags -->
+        <TextView
+            android:id="@+id/kernel_cmdline_config_header"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="6dp"
+            android:text="Kernel Boot Cmdline, Build Config Flags"
+            android:textAppearance="?attr/textAppearanceTitleSmall"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/kernel_cmdline_config_table"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_terminal_tab"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:fontFamily="monospace"
+            android:padding="12dp"
+            android:textSize="11.5sp"
+            android:text="Sampling /proc/cmdline &amp; /proc/config.gz hardening flags…" />
+
+        <!-- USB Gadget Role Card -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/kernel_usb_card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:clickable="true"
+            android:focusable="true"
+            app:cardCornerRadius="18dp"
             app:cardElevation="0dp"
             app:strokeWidth="0dp"
             app:cardBackgroundColor="?attr/colorSurfaceContainerLow">
@@ -142,25 +502,7 @@
         </com.google.android.material.card.MaterialCardView>
 
         <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:layout_marginBottom="6dp"
-            android:text="Live CPU Cores, Governors &amp; Thermal Zones"
-            android:textAppearance="?attr/textAppearanceTitleSmall"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/kernel_cpu_thermal_table"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_terminal_tab"
-            android:fontFamily="monospace"
-            android:padding="12dp"
-            android:textSize="11.5sp"
-            android:text="Sampling CPU cores and thermal zones…" />
-
-        <TextView
+            android:id="@+id/kernel_slab_header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
@@ -174,12 +516,16 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_terminal_tab"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
             android:fontFamily="monospace"
             android:padding="12dp"
             android:textSize="11.5sp"
             android:text="Sampling kernel slab allocator…" />
 
         <TextView
+            android:id="@+id/kernel_oom_header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
@@ -193,17 +539,21 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_terminal_tab"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
             android:fontFamily="monospace"
             android:padding="12dp"
             android:textSize="11.5sp"
             android:text="Sampling OOM priorities…" />
 
         <TextView
+            android:id="@+id/kernel_alerts_header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:layout_marginBottom="6dp"
-            android:text="Recent Kernel Faults &amp; SELinux AVC Audit"
+            android:text="Recent Kernel Faults, SELinux AVC Audit"
             android:textAppearance="?attr/textAppearanceTitleSmall"
             android:textStyle="bold" />
 
@@ -212,6 +562,9 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_terminal_tab"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
             android:fontFamily="monospace"
             android:padding="12dp"
             android:textSize="11sp"

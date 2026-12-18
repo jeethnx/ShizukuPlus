@@ -107,6 +107,7 @@
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
         android:localeConfig="@xml/locales_config"
+        android:resizeableActivity="true"
         android:supportsRtl="true"
         android:theme="@style/AppTheme"
         tools:ignore="GoogleAppIndexingWarning"
@@ -129,6 +130,9 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".home.PowerUserHubActivity"
+            android:exported="false" />
+        <activity
             android:name=".management.ApplicationManagementActivity"
             android:label="@string/home_app_management_title" />
         <activity
@@ -139,6 +143,7 @@
             android:label="@string/home_terminal_title" />
         <activity
             android:name=".rish.RishTerminalActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden"
             android:label="@string/terminal_title"
             android:windowSoftInputMode="adjustResize" />
         <activity
@@ -169,6 +174,10 @@
             android:name=".appops.AppOpsManagerActivity"
             android:label="@string/home_appops_title" />
         <activity
+            android:name=".permissions.PermissionManagerActivity"
+            android:exported="false"
+            android:label="@string/home_permissions_title" />
+        <activity
             android:name=".apk.ApkToolkitActivity"
             android:label="@string/home_apk_toolkit_title" />
         <activity
@@ -176,6 +185,7 @@
             android:label="@string/home_activity_monitor_title" />
         <activity
             android:name=".applog.AppLiveLogActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden"
             android:label="@string/home_live_log_title" />
         <activity
             android:name=".flags.FeatureFlagsActivity"
@@ -183,6 +193,15 @@
         <activity
             android:name=".hiddenpages.HiddenPagesActivity"
             android:label="@string/home_hidden_pages_title" />
+        <activity
+            android:name=".activitylauncher.ActivityLauncherActivity"
+            android:exported="true"
+            android:label="@string/home_activity_launcher_title">
+            <intent-filter>
+                <action android:name="moe.shizuku.manager.action.LAUNCH_ACTIVITY_SHORTCUT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <activity
             android:name=".lab.ShizukuSecretLabActivity"
             android:label="@string/home_secret_lab_title" />
@@ -219,6 +238,10 @@
         <activity
             android:name=".input.InputControlActivity"
             android:label="@string/home_input_control_title" />
+        <activity
+            android:name=".input.FunctionMapperActivity"
+            android:exported="false"
+            android:label="Function Mapper" />
         <activity
             android:name=".kernel.KernelTunerActivity"
             android:label="@string/home_kernel_inspector_title" />
@@ -264,6 +287,9 @@
         <activity
             android:name=".score.SystemScoreActivity"
             android:label="@string/home_system_score_title" />
+        <activity
+            android:name=".profiles.SystemProfilesActivity"
+            android:label="@string/home_system_profiles_title" />
         <activity
             android:name=".stealth.StealthTutorialActivity"
             android:label="@string/home_stealth_title"
@@ -368,6 +394,17 @@
             android:exported="true"
             android:icon="@drawable/ic_qs_shizuku_24"
             android:label="@string/qs_tile_shizuku"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tiles.SystemProfileTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_system_profiles_24"
+            android:label="@string/qs_tile_profiles"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

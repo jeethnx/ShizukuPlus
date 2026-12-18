@@ -25,7 +25,7 @@ object QuickTileHelper {
             serviceClass = ShizukuStartTileService::class.java,
             labelRes = R.string.qs_tile_shizuku,
             iconRes = R.drawable.ic_qs_shizuku_24,
-            description = "Launch Shizuku+ in the background via Wireless ADB or Root"
+            description = "Launch Shizuku Xtra in the background via Wireless ADB or Root"
         ),
         QuickTileDescriptor(
             serviceClass = AutomationPickerTileService::class.java,
@@ -67,7 +67,7 @@ object QuickTileHelper {
             serviceClass = WatchdogTileService::class.java,
             labelRes = R.string.qs_tile_watchdog,
             iconRes = R.drawable.ic_qs_watchdog_24,
-            description = "Toggle background Shizuku+ Watchdog persistence service"
+            description = "Toggle background Shizuku Xtra Watchdog persistence service"
         )
     )
 

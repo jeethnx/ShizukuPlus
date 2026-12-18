@@ -15,7 +15,7 @@ data class UserShellScript(
 )
 
 /**
- * Bootstraps and manages a persistent privileged Shizuku+ shell workspace inside
+ * Bootstraps and manages a persistent privileged Shizuku Xtra shell workspace inside
  * `/data/local/tmp/.shizuku_shell` (accessible and executable by both `uid 2000` ADB shell
  * and `uid 0` root on all Android devices).
  * Installs native `shz-*` CLI tools, Java/Binder `app_process` bridges (`shz-sql`,
@@ -30,7 +30,7 @@ object ShellToolkitEngine {
     const val BIN_DIR = "$PREFIX_DIR/bin"
     const val TMP_DIR = "$ROOT_DIR/tmp"
     const val SCRIPTS_DIR = "$HOME_DIR/scripts"
-    private const val VERSION_STAMP = "$ROOT_DIR/.toolkit_v16"
+    private const val VERSION_STAMP = "$ROOT_DIR/.toolkit_v17"
     private const val TMP_SU_PATH = "/data/local/tmp/su"
     private const val TMP_SU_DISABLED_PATH = "/data/local/tmp/.su.disabled"
     private const val TMP_RISH_PATH = "/data/local/tmp/rish"
@@ -45,7 +45,7 @@ object ShellToolkitEngine {
         "shz-ping <host> [count]" to "ICMP ping + IP route & gateway latency diagnostic",
         "shz-pixel" to "Inspect Pixel Tensor SoC, Foldable hinge feature, display density, Hz & battery defender",
         "shz-auto [scripts|monitor|open]" to "List terminal scripts, inspect WorkManager jobs, or open Automations Monitor",
-        "shz-cap --max" to "Audit & maximize Shizuku+ permissions, Doze, Phantom Killer & Hidden APIs",
+        "shz-cap --max" to "Audit & maximize Shizuku Xtra permissions, Doze, Phantom Killer & Hidden APIs",
         "shz-privacy [audit|harden|mic|cam]" to "Audit or harden OS privacy shields and hardware mic/cam sensor privacy",
         "shz-fw [status|block <pkg>|bg-uid <pkg> <off|on>|drop <pkg>|guard|check <pkg>]" to "Device-wide BPF + NetPolicy firewall, socket guard & UID verification",
         "shz-policy [audit|admins|restrictions|get|set|hardened|power]" to "Inspect & configure Device Admins, UserManager restrictions & OS security policies",
@@ -68,6 +68,7 @@ object ShellToolkitEngine {
         "shz-prop <filter>" to "Search Android system properties (getprop) by keyword",
         "shz-battery" to "Output live battery telemetry as JSON (level, temp, voltage, health)",
         "shz-wifi" to "Show active Wi-Fi SSID, RSSI, link speed, frequency & IP address",
+        "shz-sockets [-l] [limit]" to "SELinux-safe /proc/net TCP/UDP IPv4/IPv6 socket decoder (works on Android 17+)",
         "shz-net" to "Inspect live listening TCP/UDP sockets, routes & firewall restrictions",
         "shz-appops <pkg>" to "Inspect or modify AppOps permissions for any package",
         "shz-freeze <pkg>" to "Suspend & force-stop a package via pm + am (or shz-unfreeze <pkg>)",
@@ -77,7 +78,7 @@ object ShellToolkitEngine {
         "shz-brightness" to "Get or set screen brightness (e.g. shz-brightness 180 or auto)",
         "shz-volume" to "Inspect or set Android audio stream volume",
         "shz-open https://android.com" to "Open any URL or deep link from the shell",
-        "shz-notify \"Shizuku+\" \"Hello\"" to "Post a live Android status-bar notification",
+        "shz-notify \"Shizuku Xtra\" \"Hello\"" to "Post a live Android status-bar notification",
         "shz-clip-get" to "Read clipboard via shell or IClipboard Binder bridge",
         "shz-clip-set \"hello\"" to "Write text into clipboard via shell or IClipboard Binder bridge",
         "pkg list-installed" to "List installed shz-* CLI tools & native toybox applets",
@@ -97,7 +98,7 @@ object ShellToolkitEngine {
         }
 
         if (!force) {
-            val check = ShizukuShell.exec("[ -f '$VERSION_STAMP' ] && [ -x '$BIN_DIR/rish' ] && [ -x '$HOME_DIR/rish' ] && [ -x '$BIN_DIR/shz-bridge' ] && [ -x '$BIN_DIR/shz-auth' ] && [ -x '$BIN_DIR/shz-dns' ] && [ -x '$BIN_DIR/shz-pixel' ] && [ -x '$BIN_DIR/shz-policy' ] && [ -x '$BIN_DIR/sudo' ] && echo OK")
+            val check = ShizukuShell.exec("[ -f '$VERSION_STAMP' ] && [ -x '$BIN_DIR/rish' ] && [ -x '$HOME_DIR/rish' ] && [ -x '$BIN_DIR/shz-bridge' ] && [ -x '$BIN_DIR/shz-sockets' ] && [ -x '$BIN_DIR/adb' ] && [ -x '$BIN_DIR/shz-auth' ] && [ -x '$BIN_DIR/shz-dns' ] && [ -x '$BIN_DIR/shz-pixel' ] && [ -x '$BIN_DIR/shz-policy' ] && [ -x '$BIN_DIR/sudo' ] && echo OK")
             if (check.stdout.trim() == "OK") {
                 syncSuBinaryState(suEnabled)
                 bootstrappedInProcess = true
@@ -149,6 +150,70 @@ EOF
 cat > '$BIN_DIR/shz-dex' << 'EOF'
 #!/system/bin/sh
 exec '$BIN_DIR/shz-bridge' dex "${d}@"
+EOF
+
+cat > '$BIN_DIR/shz-sockets' << 'EOF'
+#!/system/bin/sh
+_SS_OUT=${d}(ss -tulnp 2>/dev/null)
+_SS_LINES=${d}(printf "%s\n" "${d}_SS_OUT" | grep -c '[0-9]' 2>/dev/null || echo 0)
+if [ "${d}_SS_LINES" -gt 0 ]; then
+  printf "%s\n" "${d}_SS_OUT" | head -n 45
+else
+  exec '$BIN_DIR/shz-bridge' sockets "${d}@"
+fi
+EOF
+
+cat > '$BIN_DIR/adb' << 'EOF'
+#!/system/bin/sh
+if [ -z "${d}1" ]; then
+  echo "ShizukuXtra local adb bridge — usage: adb [devices|shell <cmd>|logcat|install|uninstall|packages|tcpip <port>|usb|bugreport]"
+  exit 0
+fi
+_SUB="${d}1"
+shift
+case "${d}_SUB" in
+  shell)
+    if [ "${d}#" -eq 0 ]; then
+      exec /system/bin/sh -i
+    else
+      exec /system/bin/sh -c "${d}*"
+    fi
+    ;;
+  devices)
+    echo "List of devices attached"
+    _P=${d}(getprop service.adb.tcp.port 2>/dev/null)
+    echo "127.0.0.1:${d}{_P:-shizuku}	device"
+    ;;
+  logcat)
+    exec logcat "${d}@"
+    ;;
+  install)
+    exec pm install "${d}@"
+    ;;
+  uninstall)
+    exec pm uninstall "${d}@"
+    ;;
+  packages)
+    exec pm list packages -f "${d}@"
+    ;;
+  reboot)
+    exec reboot "${d}@"
+    ;;
+  tcpip)
+    _PORT="${d}{1:-5555}"
+    setprop service.adb.tcp.port "${d}_PORT" && stop adbd && start adbd && echo "ADB TCP enabled on port ${d}_PORT"
+    ;;
+  usb)
+    setprop service.adb.tcp.port -1 && stop adbd && start adbd && echo "ADB switched to USB mode"
+    ;;
+  bugreport)
+    exec bugreportz "${d}@"
+    ;;
+  *)
+    echo "adb: unsupported local subcommand '${d}_SUB' (try: adb shell <cmd>, adb devices, adb logcat, adb install, adb packages)" >&2
+    exit 1
+    ;;
+esac
 EOF
 
 cat > '$BIN_DIR/shz-top' << 'EOF'
@@ -209,7 +274,7 @@ EOF
 
 cat > '$BIN_DIR/shz-info' << 'EOF'
 #!/system/bin/sh
-echo "Shizuku+ Privileged Shell Environment"
+echo "Shizuku Xtra Privileged Shell Environment"
 echo "-------------------------------------"
 echo "Android : ${d}(getprop ro.build.version.release) (API ${d}(getprop ro.build.version.sdk))"
 echo "Device  : ${d}(getprop ro.product.manufacturer) ${d}(getprop ro.product.model) (${d}(getprop ro.product.device))"
@@ -226,7 +291,7 @@ EOF
 
 cat > '$BIN_DIR/shz-cap' << 'EOF'
 #!/system/bin/sh
-echo "=== Shizuku+ Privilege & Capability Audit ==="
+echo "=== Shizuku Xtra Privilege & Capability Audit ==="
 echo "Identity : ${d}(id)"
 echo "SELinux  : ${d}(cat /proc/self/attr/current 2>/dev/null | tr -d '\0')"
 echo "SU Bridge: ${d}([ -x '$BIN_DIR/su' ] && echo 'ENABLED' || echo 'DISABLED')"
@@ -260,15 +325,15 @@ EOF
 
 cat > '$BIN_DIR/sudo' << 'EOF'
 #!/system/bin/sh
-# Shizuku+ Privileged sudo dispatcher
+# Shizuku Xtra Privileged sudo dispatcher
 export PATH="$BIN_DIR:$SCRIPTS_DIR:${d}PATH"
 _TARGET_USER=""
 _INTERACTIVE=0
 if [ "${d}#" -eq 0 ] || [ "${d}1" = "-h" ] || [ "${d}1" = "--help" ]; then
-  echo "Shizuku+ sudo (Privileged Dispatcher)"
+  echo "Shizuku Xtra sudo (Privileged Dispatcher)"
   echo "Usage: sudo [-u user|uid|package] [-E] [-s|-i] <command...>"
   echo "       sudo -l       (audit active UID, SELinux, GIDs & capabilities)"
-  echo "       sudo --max    (maximize Shizuku+ system & Binder capabilities)"
+  echo "       sudo --max    (maximize Shizuku Xtra system & Binder capabilities)"
   exit 0
 fi
 if [ "${d}1" = "-l" ]; then
@@ -393,7 +458,7 @@ echo "=== Interfaces ==="
 ip -brief addr 2>/dev/null
 echo ""
 echo "=== Active Listening / Established Sockets ==="
-ss -tulnp 2>/dev/null | head -n 30 || cat /proc/net/tcp /proc/net/tcp6 | head -n 30
+'$BIN_DIR/shz-sockets' 35
 echo ""
 echo "=== Restricted Background UIDs ==="
 cmd netpolicy list restrict-background-blacklist 2>/dev/null | head -n 25
@@ -477,7 +542,7 @@ EOF
 
 cat > '$BIN_DIR/shz-notify' << 'EOF'
 #!/system/bin/sh
-TITLE="${d}{1:-Shizuku+ Terminal}"
+TITLE="${d}{1:-Shizuku Xtra Terminal}"
 BODY="${d}{2:-Notification from shell}"
 cmd notification post -t "${d}TITLE" "shizuku_shell_tag" "${d}BODY" 2>/dev/null || echo "Posted: ${d}TITLE - ${d}BODY"
 EOF
@@ -540,7 +605,7 @@ case "${d}{1:-audit}" in
     fi
     ;;
   *)
-    echo "=== Shizuku+ Privacy Audit ==="
+    echo "=== Shizuku Xtra Privacy Audit ==="
     echo "AdServices     : enabled=${d}(settings get global adservices_enabled) kill=${d}(device_config get adservices global_kill_switch)"
     echo "ContentCapture : cc=${d}(settings get secure content_capture_enabled) assist=${d}(settings get secure assist_structure_enabled)"
     echo "CaptivePortal  : mode=${d}(settings get global captive_portal_mode)"
@@ -695,7 +760,7 @@ case "${d}{1:-audit}" in
     echo "Power-user unlocked policy profile applied."
     ;;
   audit|*)
-    echo "=== Shizuku+ Device Policy Audit ==="
+    echo "=== Shizuku Xtra Device Policy Audit ==="
     echo "VerifiedBoot : ${d}(getprop ro.boot.verifiedbootstate) (flashLocked=${d}(getprop ro.boot.flash.locked) warranty=${d}(getprop ro.boot.warranty_bit))"
     echo "SELinux      : ${d}(getenforce 2>/dev/null) · Keystore: ${d}(getprop ro.security.keystore.keytype)"
     echo "Owners       : ${d}(cmd device_policy list-owners 2>/dev/null | tr '\n' ' ')"
@@ -777,7 +842,7 @@ EOF
 
 cat > '$BIN_DIR/shz-backup' << 'EOF'
 #!/system/bin/sh
-_ROOT="/sdcard/Download/ShizukuPlus_Backups"
+_ROOT="/sdcard/Download/ShizukuXtra_Backups"
 case "${d}{1:-list}" in
   apk)
     if [ -z "${d}2" ]; then echo "Usage: shz-backup apk <package>"; exit 1; fi
@@ -932,7 +997,7 @@ cat > '$BIN_DIR/pkg' << 'EOF'
 #!/system/bin/sh
 case "${d}1" in
   list-installed|list)
-    echo "=== Shizuku+ Privileged CLI Tools ($BIN_DIR) ==="
+    echo "=== Shizuku Xtra Privileged CLI Tools ($BIN_DIR) ==="
     ls -1 '$BIN_DIR'
     echo ""
     echo "=== Native Toybox Applets ==="
@@ -950,7 +1015,7 @@ case "${d}1" in
     '$BIN_DIR/shz-info'
     ;;
   *)
-    echo "Shizuku+ Native pkg Utility"
+    echo "Shizuku Xtra Native pkg Utility"
     echo "Usage: pkg <list-installed | search <term> | scripts | info>"
     ;;
 esac
@@ -962,7 +1027,7 @@ _PKG="moe.shizuku.privileged.api"
 if [ "${d}1" = "--max" ] || [ "${d}1" = "max" ]; then
   exec '$BIN_DIR/shz-cap' --max
 fi
-echo "=== Shizuku+ Authority Audit ==="
+echo "=== Shizuku Xtra Authority Audit ==="
 echo "Daemon UID  : ${d}(id -u) (${d}(id -un 2>/dev/null)) · SELinux: ${d}(getenforce 2>/dev/null)"
 echo "CapEff      : 0x${d}(grep '^CapEff:' /proc/self/status 2>/dev/null | awk '{print ${d}2}')"
 echo "Boot State  : verified=${d}(getprop ro.boot.verifiedbootstate) locked=${d}(getprop ro.boot.flash.locked)"
@@ -1048,7 +1113,7 @@ case "${d}{1:-scripts}" in
     ls -la '$SCRIPTS_DIR'
     ;;
   monitor)
-    echo "=== Shizuku+ Scheduled Automation Jobs ==="
+    echo "=== Shizuku Xtra Scheduled Automation Jobs ==="
     dumpsys jobscheduler 2>/dev/null | grep -A 5 "moe.shizuku.privileged.api" | head -n 30
     echo "Opening Automations Monitor UI..."
     am start --user 0 -n moe.shizuku.privileged.api/.automation.AutomationActivity --ez open_monitor true >/dev/null 2>&1
@@ -1068,7 +1133,7 @@ if [ ! -f '$SCRIPTS_DIR/sys-audit.sh' ]; then
 cat > '$SCRIPTS_DIR/sys-audit.sh' << 'EOF'
 #!/system/bin/sh
 export PATH="$BIN_DIR:$SCRIPTS_DIR:${d}PATH"
-echo "=== Quick Shizuku+ Device Audit ==="
+echo "=== Quick Shizuku Xtra Device Audit ==="
 '$BIN_DIR/shz-info'
 echo ""
 echo "=== Battery ==="
@@ -1090,7 +1155,12 @@ $historyBlock
 alias ll='ls -la'
 alias la='ls -a'
 alias cls='clear'
-alias ports='ss -tulnp 2>/dev/null || cat /proc/net/tcp /proc/net/tcp6'
+alias ports='shz-sockets'
+alias ':ports'='shz-sockets'
+alias ':privs'='shz-cap'
+alias ':fw'='shz-fw status'
+alias ':top'='shz-top'
+alias ':help'='echo "ShizukuXtra Terminal shortcuts: :privs | :ports | :fw | :top | shz-sockets | shz-net | shz-auth | shz-dns | adb <cmd>"'
 alias fw='shz-fw'
 alias policy='shz-policy'
 alias privacy='shz-privacy'
@@ -1114,7 +1184,7 @@ echo "BOOTSTRAPPED"
             installRishBinaryAndDex()
             syncSuBinaryState(suEnabled)
             bootstrappedInProcess = true
-            DiagnosticsLogStore.record("ShellToolkit", "Bootstrapped v16 app-grade shell workspace at $ROOT_DIR (suBridge=$suEnabled)")
+            DiagnosticsLogStore.record("ShellToolkit", "Bootstrapped v17 app-grade shell workspace at $ROOT_DIR (suBridge=$suEnabled)")
         }
         ok
     }
@@ -1191,17 +1261,17 @@ echo "BOOTSTRAPPED"
             fi
             cat > '$BIN_DIR/su' << 'EOF'
 #!/system/bin/sh
-# Shizuku+ SU Binary Bridge (Magisk/SuperSU/rish compatible)
+# Shizuku Xtra SU Binary Bridge (Magisk/SuperSU/rish compatible)
 export PATH="$BIN_DIR:$SCRIPTS_DIR:${d}PATH"
 unset LD_PRELOAD
 _COMMAND=""
 _HAS_CMD=0
 while [ "${d}#" -gt 0 ]; do
   case "${d}1" in
-    -v|--version) echo "26.4:SHIZUKU+"; exit 0 ;;
+    -v|--version) echo "26.4:SHIZUKU XTRA"; exit 0 ;;
     -V) echo "26400"; exit 0 ;;
     -h|--help)
-      echo "Shizuku+ su bridge (Magisk/SuperSU compatible)"
+      echo "Shizuku Xtra su bridge (Magisk/SuperSU compatible)"
       echo "Usage: su [options] [-] [user] [-c <command>]"
       exit 0
       ;;

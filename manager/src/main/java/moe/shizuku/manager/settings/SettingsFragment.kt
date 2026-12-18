@@ -6,28 +6,55 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.text.Editable
 import android.text.InputType
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.text.TextUtils
+import android.text.TextWatcher
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
 import android.util.TypedValue
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
+import android.view.Menu
+import android.view.MenuInflater
+import android.view.MenuItem
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.ActivityResultLauncher
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.view.MenuProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat.Type
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.*
 import androidx.preference.Preference.SummaryProvider
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.card.MaterialCardView
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.Dispatchers
@@ -48,14 +75,16 @@ import moe.shizuku.manager.app.ThemeHelper
 import moe.shizuku.manager.firewall.FirewallManager
 import moe.shizuku.manager.flags.FeatureFlagsEngine
 import moe.shizuku.manager.freezer.AppFreezerManager
+import moe.shizuku.manager.health.EmergencyKillSwitchEngine
 import moe.shizuku.manager.health.HealthCheckWorker
 import moe.shizuku.manager.health.HealthMonitorActivity
 import moe.shizuku.manager.health.HealthMonitorEngine
+import moe.shizuku.manager.health.KillSwitchFlowController
+import moe.shizuku.manager.home.HomeAdapter
 import moe.shizuku.manager.lab.ShizukuSecretLabEngine
 import moe.shizuku.manager.ktx.isComponentEnabled
 import moe.shizuku.manager.ktx.setComponentEnabled
 import moe.shizuku.manager.ktx.toHtml
-import moe.shizuku.manager.protection.SecureVault
 import moe.shizuku.manager.receiver.BootCompleteReceiver
 import moe.shizuku.manager.receiver.NotifCancelReceiver
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter
@@ -95,6 +124,45 @@ class SettingsFragment : PreferenceFragmentCompat(), SharedPreferences.OnSharedP
 
     private lateinit var batteryOptimizationListener: ActivityResultLauncher<Intent>
     private var batteryOptimizationContinuation: CancellableContinuation<Boolean>? = null
+    private var killSwitchPref: Preference? = null
+    private val baselinePreferenceVisibility = HashMap<Preference, Boolean>()
+    private val originalPlainSummaries = HashMap<String, String>()
+    private var currentSearchQuery: String = ""
+    private var searchCountBadge: TextView? = null
+    private var searchCardView: View? = null
+    private var searchInputView: EditText? = null
+    private var isSettingsSearchExpanded: Boolean = false
+
+    private val settingsSearchBackCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            collapseSettingsSearch(clearQuery = true)
+        }
+    }
+
+    companion object {
+        private val EXPERIMENTAL_PREF_KEYS: Set<String> = setOf(
+            // Kill Switch, Self-Healing & Privileges
+            "action_emergency_kill_switch",
+            KEY_AUTO_HEAL_INTERVAL_MIN,
+            KEY_AUTO_MAX_PRIVILEGES_ON_CONNECT,
+            KEY_SHIZUKU_PRIORITY_BOOST,
+            KEY_LOW_POWER_STANDBY_EXEMPT,
+            // Experimental Protection
+            KEY_AUTO_HARDEN_PRIVACY_ON_CONNECT,
+            // Experimental Shell CLI / SU Bridge
+            KEY_SHELL_AUTO_BOOTSTRAP,
+            KEY_SU_BRIDGE_ENABLED,
+            "action_rebuild_shell_toolkit",
+            // Experimental Advanced (Activity Monitor, Live Log, APK Toolkit, Authority, Overrides Reset)
+            KEY_AUTHORITY_BOOT_SCAN,
+            KEY_AUTO_TRIM_RAM_ON_CONNECT,
+            KEY_ACTIVITY_MONITOR_INTERVAL_MS,
+            KEY_LIVE_LOG_MAX_LINES,
+            KEY_APK_INSTALL_AUTO_GRANT,
+            KEY_MONITOR_INCLUDE_KERNEL_THREADS,
+            "action_reset_all_overrides"
+        )
+    }
 
     private val stateListener: (ShizukuStateMachine.State) -> Unit = {
         if (ShizukuStateMachine.isRunning()) {
@@ -330,7 +398,7 @@ class SettingsFragment : PreferenceFragmentCompat(), SharedPreferences.OnSharedP
                 Toast.makeText(context, R.string.tool_requires_shizuku, Toast.LENGTH_SHORT).show()
                 return@setOnPreferenceClickListener true
             }
-            Toast.makeText(context, "Rebuilding Shizuku+ CLI workspace…", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Rebuilding Shizuku Xtra CLI workspace…", Toast.LENGTH_SHORT).show()
             lifecycleScope.launch {
                 val ok = ShellToolkitEngine.ensureBootstrapped(force = true)
                 Toast.makeText(
@@ -353,16 +421,41 @@ class SettingsFragment : PreferenceFragmentCompat(), SharedPreferences.OnSharedP
             true
         }
 
+        // Home Section Visibility & Collapsing manager
+        findPreference<Preference>("action_manage_home_sections")?.setOnPreferenceClickListener {
+            showManageHomeSectionsDialog(context)
+            true
+        }
+        findPreference<TwoStatePreference>(KEY_CONFIRM_DESTRUCTIVE_ACTIONS)?.apply {
+            isChecked = ShizukuSettings.getConfirmDestructiveActions()
+            setOnPreferenceChangeListener { _, newValue ->
+                if (newValue is Boolean) {
+                    ShizukuSettings.setConfirmDestructiveActions(newValue)
+                }
+                true
+            }
+        }
+        findPreference<TwoStatePreference>(KEY_APP_HAPTIC_FEEDBACK)?.apply {
+            isChecked = ShizukuSettings.getAppHapticFeedback()
+            setOnPreferenceChangeListener { _, newValue ->
+                if (newValue is Boolean) {
+                    ShizukuSettings.setAppHapticFeedback(newValue)
+                    if (newValue) {
+                        view?.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    }
+                }
+                true
+            }
+        }
+
         // Self-Healing & Privileges actionable settings
-        findPreference<TwoStatePreference>(KEY_AUTO_HEAL_ENABLED)?.setOnPreferenceChangeListener { _, newValue ->
-            if (newValue is Boolean) {
-                ShizukuSettings.setAutoHealEnabled(newValue)
-                HealthCheckWorker.syncSchedule(context.applicationContext)
-                Toast.makeText(
-                    context,
-                    if (newValue) "Background Self-Healing enabled" else "Background Self-Healing paused",
-                    Toast.LENGTH_SHORT
-                ).show()
+        killSwitchPref = findPreference("action_emergency_kill_switch")
+        killSwitchPref?.setOnPreferenceClickListener {
+            val act = activity as? androidx.appcompat.app.AppCompatActivity
+            if (act != null) {
+                KillSwitchFlowController.openEntry(act) {
+                    applyExperimentalSettingsState()
+                }
             }
             true
         }
@@ -397,412 +490,18 @@ class SettingsFragment : PreferenceFragmentCompat(), SharedPreferences.OnSharedP
             true
         }
 
-        findPreference<Preference>("action_max_shizuku_priority_now")?.setOnPreferenceClickListener {
-            if (!ShizukuShell.isAvailable()) {
-                Toast.makeText(context, R.string.tool_requires_shizuku, Toast.LENGTH_SHORT).show()
-                return@setOnPreferenceClickListener true
-            }
-            Toast.makeText(context, "Optimizing Shizuku+ scheduling & priority…", Toast.LENGTH_SHORT).show()
-            lifecycleScope.launch {
-                val report = PrivilegeEscalator.maxOutPrivileges(context.applicationContext)
-                val proof = PrivilegeEscalator.optimizeShizukuSystemPriority(context.applicationContext)
-                MaterialAlertDialogBuilder(context)
-                    .setTitle("Shizuku+ System Priority Proof")
-                    .setMessage(
-                        "${proof.summary}\n\n" +
-                            "Tier: ${report.tierLabel}\n" +
-                            "Shell Grants: ${report.grantedPermissionsCount}/${report.totalPermissionsChecked}\n" +
-                            "Phantom Killer: ${if (report.phantomKillerDisabled) "Disabled" else "Stock"}"
-                    )
-                    .setPositiveButton(android.R.string.ok, null)
-                    .show()
-            }
-            true
-        }
-
         legacyPairingPreference.apply {
             isVisible = !EnvironmentUtils.isTelevision()
         }
 
-        // Keep Advanced category visible because it hosts Runtime, Automation, Diagnostics & Reset tools
+        // Keep Advanced category visible because it hosts Runtime, Diagnostics & Reset tools
         advancedCategory.isVisible = true
 
-        setupAdvancedSystemTweaks(context)
+        setupAdvancedRuntimeActions(context)
+        applyExperimentalSettingsState()
     }
 
-    private fun setupAdvancedSystemTweaks(context: Context) {
-        val phantomPref = findPreference<TwoStatePreference>(KEY_PHANTOM_KILLER_DISABLED)
-        val animPref = findPreference<MaterialSliderPreference>(KEY_SYSTEM_ANIMATION_SCALE)
-        val fontScalePref = findPreference<MaterialSliderPreference>(KEY_FONT_SCALE_SLIDER)
-        val dpiSliderPref = findPreference<MaterialSliderPreference>(KEY_DISPLAY_DPI_SLIDER)
-        val dpiResetPref = findPreference<Preference>(KEY_DISPLAY_DPI_RESET)
-        val dnsPref = findPreference<ListPreference>(KEY_QUICK_PRIVATE_DNS)
-        val refreshPref = findPreference<TwoStatePreference>(KEY_PEAK_REFRESH_RATE_LOCK)
-        val adbAuthPref = findPreference<TwoStatePreference>(KEY_ADB_NEVER_REVOKE_AUTH)
-        val hiddenApiPref = findPreference<TwoStatePreference>(KEY_HIDDEN_API_POLICY_UNLOCKED)
-
-        phantomPref?.setOnPreferenceChangeListener { _, newValue ->
-            val disableKiller = newValue as? Boolean ?: return@setOnPreferenceChangeListener false
-            if (!ShizukuShell.isAvailable()) {
-                Toast.makeText(context, R.string.tool_requires_shizuku, Toast.LENGTH_SHORT).show()
-                return@setOnPreferenceChangeListener false
-            }
-            lifecycleScope.launch {
-                val cmd = if (disableKiller) {
-                    "device_config set_sync_disabled_for_tests persistent; " +
-                        "device_config put activity_manager max_phantom_processes 2147483647; " +
-                        "settings put global settings_enable_monitor_phantom_procs false"
-                } else {
-                    "device_config set_sync_disabled_for_tests none; " +
-                        "device_config put activity_manager max_phantom_processes 32; " +
-                        "settings put global settings_enable_monitor_phantom_procs true"
-                }
-                val res = ShizukuShell.exec(cmd)
-                if (res.isSuccess) {
-                    phantomPref.isChecked = disableKiller
-                    DiagnosticsLogStore.record("Settings", "Phantom killer disabled=$disableKiller")
-                    Toast.makeText(
-                        context,
-                        if (disableKiller) "Phantom Process Killer disabled (unlimited child processes)"
-                        else "Phantom Process Killer restored to Android default (32)",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } else {
-                    Toast.makeText(context, "Failed: ${res.combined.take(100)}", Toast.LENGTH_LONG).show()
-                }
-            }
-            false
-        }
-
-        animPref?.setOnPreferenceChangeListener { _, newValue ->
-            val scale = (newValue as? String)?.trim() ?: return@setOnPreferenceChangeListener false
-            if (!ShizukuShell.isAvailable()) {
-                Toast.makeText(context, R.string.tool_requires_shizuku, Toast.LENGTH_SHORT).show()
-                return@setOnPreferenceChangeListener false
-            }
-            lifecycleScope.launch {
-                val cmd = "settings put global window_animation_scale $scale; " +
-                    "settings put global transition_animation_scale $scale; " +
-                    "settings put global animator_duration_scale $scale"
-                val res = ShizukuShell.exec(cmd)
-                if (res.isSuccess) {
-                    animPref.setSliderValue(scale.toFloatOrNull() ?: 1.0f, persist = true)
-                    DiagnosticsLogStore.record("Settings", "Animation scale set to ${scale}x")
-                    Toast.makeText(context, "System animation speed set to ${scale}×", Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(context, "Failed: ${res.combined.take(100)}", Toast.LENGTH_LONG).show()
-                }
-            }
-            false
-        }
-
-        fontScalePref?.setOnPreferenceChangeListener { _, newValue ->
-            val scale = (newValue as? String)?.trim() ?: return@setOnPreferenceChangeListener false
-            if (!ShizukuShell.isAvailable()) {
-                Toast.makeText(context, R.string.tool_requires_shizuku, Toast.LENGTH_SHORT).show()
-                return@setOnPreferenceChangeListener false
-            }
-            lifecycleScope.launch {
-                val res = ShizukuShell.exec("settings put system font_scale $scale")
-                if (res.isSuccess) {
-                    fontScalePref.setSliderValue(scale.toFloatOrNull() ?: 1.0f, persist = true)
-                    DiagnosticsLogStore.record("Settings", "System font_scale set to ${scale}x")
-                    Toast.makeText(context, "System font scale set to ${scale}×", Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(context, "Failed: ${res.combined.take(100)}", Toast.LENGTH_LONG).show()
-                }
-            }
-            false
-        }
-
-        dpiSliderPref?.setOnPreferenceChangeListener { _, newValue ->
-            val dpi = (newValue as? String)?.trim()?.toIntOrNull() ?: return@setOnPreferenceChangeListener false
-            if (!ShizukuShell.isAvailable()) {
-                Toast.makeText(context, R.string.tool_requires_shizuku, Toast.LENGTH_SHORT).show()
-                return@setOnPreferenceChangeListener false
-            }
-            lifecycleScope.launch {
-                val res = ShizukuShell.exec("wm density $dpi")
-                if (res.isSuccess) {
-                    dpiSliderPref.setSliderValue(dpi.toFloat(), persist = true)
-                    DiagnosticsLogStore.record("Settings", "wm density set to $dpi")
-                    Toast.makeText(context, "Display density set to $dpi dpi", Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(context, "Failed: ${res.combined.take(100)}", Toast.LENGTH_LONG).show()
-                }
-            }
-            false
-        }
-
-        dpiResetPref?.setOnPreferenceClickListener {
-            if (!ShizukuShell.isAvailable()) {
-                Toast.makeText(context, R.string.tool_requires_shizuku, Toast.LENGTH_SHORT).show()
-                return@setOnPreferenceClickListener true
-            }
-            lifecycleScope.launch {
-                val res = ShizukuShell.exec("wm density reset")
-                DiagnosticsLogStore.record("Settings", "wm density reset (exit=${res.exitCode})")
-                syncLiveSystemTweaks()
-                Toast.makeText(context, "Restored physical display density", Toast.LENGTH_SHORT).show()
-            }
-            true
-        }
-
-        dnsPref?.setOnPreferenceChangeListener { _, newValue ->
-            val profile = newValue as? String ?: return@setOnPreferenceChangeListener false
-            if (!ShizukuShell.isAvailable()) {
-                Toast.makeText(context, R.string.tool_requires_shizuku, Toast.LENGTH_SHORT).show()
-                return@setOnPreferenceChangeListener false
-            }
-            lifecycleScope.launch {
-                val cmd = when (profile) {
-                    "opportunistic", "off" ->
-                        "settings put global private_dns_mode $profile; settings delete global private_dns_specifier"
-                    else ->
-                        "settings put global private_dns_mode hostname; settings put global private_dns_specifier $profile"
-                }
-                val res = ShizukuShell.exec(cmd)
-                if (res.isSuccess) {
-                    dnsPref.value = profile
-                    DiagnosticsLogStore.record("Settings", "Private DNS set to $profile")
-                    Toast.makeText(context, "Private DNS applied: $profile", Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(context, "Failed: ${res.combined.take(100)}", Toast.LENGTH_LONG).show()
-                }
-            }
-            false
-        }
-
-            refreshPref?.setOnPreferenceChangeListener { _, newValue ->
-            val lockPeak = newValue as? Boolean ?: return@setOnPreferenceChangeListener false
-            if (!ShizukuShell.isAvailable()) {
-                Toast.makeText(context, R.string.tool_requires_shizuku, Toast.LENGTH_SHORT).show()
-                return@setOnPreferenceChangeListener false
-            }
-            lifecycleScope.launch {
-                val peakHz = runCatching {
-                    val sysPeak = ShizukuShell.exec("settings get system peak_refresh_rate").stdout.trim().toFloatOrNull()
-                    val displayMax = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        activity?.display?.supportedModes?.maxOfOrNull { it.refreshRate }
-                    } else null
-                    listOfNotNull(sysPeak, displayMax).filter { it in 60f..240f }.maxOrNull() ?: 120f
-                }.getOrDefault(120f)
-
-                val cmd = if (lockPeak) {
-                    "settings put system peak_refresh_rate $peakHz; settings put system min_refresh_rate $peakHz"
-                } else {
-                    "settings put system min_refresh_rate 0"
-                }
-                val res = ShizukuShell.exec(cmd)
-                if (res.isSuccess) {
-                    refreshPref.isChecked = lockPeak
-                    DiagnosticsLogStore.record("Settings", "Peak refresh lock=$lockPeak (${peakHz.toInt()} Hz)")
-                    Toast.makeText(
-                        context,
-                        if (lockPeak) "Display locked to ${peakHz.toInt()} Hz"
-                        else "Dynamic adaptive refresh rate restored",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } else {
-                    Toast.makeText(context, "Failed: ${res.combined.take(100)}", Toast.LENGTH_LONG).show()
-                }
-            }
-            false
-        }
-
-        adbAuthPref?.setOnPreferenceChangeListener { _, newValue ->
-            val neverRevoke = newValue as? Boolean ?: return@setOnPreferenceChangeListener false
-            if (!ShizukuShell.isAvailable()) {
-                Toast.makeText(context, R.string.tool_requires_shizuku, Toast.LENGTH_SHORT).show()
-                return@setOnPreferenceChangeListener false
-            }
-            lifecycleScope.launch {
-                val cmd = if (neverRevoke) {
-                    "settings put global adb_allowed_connection_time 0"
-                } else {
-                    "settings delete global adb_allowed_connection_time"
-                }
-                val res = ShizukuShell.exec(cmd)
-                if (res.isSuccess) {
-                    adbAuthPref.isChecked = neverRevoke
-                    DiagnosticsLogStore.record("Settings", "adb_allowed_connection_time neverRevoke=$neverRevoke")
-                    Toast.makeText(
-                        context,
-                        if (neverRevoke) "ADB authorizations locked to never expire"
-                        else "Restored default 7-day ADB key expiry",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } else {
-                    Toast.makeText(context, "Failed: ${res.combined.take(100)}", Toast.LENGTH_LONG).show()
-                }
-            }
-            false
-        }
-
-        hiddenApiPref?.setOnPreferenceChangeListener { _, newValue ->
-            val unlock = newValue as? Boolean ?: return@setOnPreferenceChangeListener false
-            if (!ShizukuShell.isAvailable()) {
-                Toast.makeText(context, R.string.tool_requires_shizuku, Toast.LENGTH_SHORT).show()
-                return@setOnPreferenceChangeListener false
-            }
-            lifecycleScope.launch {
-                val cmd = if (unlock) {
-                    "settings put global hidden_api_policy 1"
-                } else {
-                    "settings delete global hidden_api_policy"
-                }
-                val res = ShizukuShell.exec(cmd)
-                if (res.isSuccess) {
-                    hiddenApiPref.isChecked = unlock
-                    DiagnosticsLogStore.record("Settings", "hidden_api_policy unlocked=$unlock")
-                    Toast.makeText(
-                        context,
-                        if (unlock) "Hidden Android APIs unlocked (policy=1)"
-                        else "Restored default hidden API enforcement",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } else {
-                    Toast.makeText(context, "Failed: ${res.combined.take(100)}", Toast.LENGTH_LONG).show()
-                }
-            }
-            false
-        }
-
-        val contentCapturePref = findPreference<TwoStatePreference>(KEY_CONTENT_CAPTURE_DISABLED)
-        contentCapturePref?.setOnPreferenceChangeListener { _, newValue ->
-            val block = newValue as? Boolean ?: return@setOnPreferenceChangeListener false
-            if (!ShizukuShell.isAvailable()) {
-                Toast.makeText(context, R.string.tool_requires_shizuku, Toast.LENGTH_SHORT).show()
-                return@setOnPreferenceChangeListener false
-            }
-            lifecycleScope.launch {
-                val v = if (block) "0" else "1"
-                val cmd = "settings put secure content_capture_enabled $v; " +
-                    "settings put secure assist_structure_enabled $v; " +
-                    "settings put secure assist_screenshot_enabled $v; " +
-                    if (block) "device_config put content_capture service_explicitly_enabled false"
-                    else "device_config delete content_capture service_explicitly_enabled"
-                val res = ShizukuShell.exec(cmd)
-                if (res.isSuccess) {
-                    contentCapturePref.isChecked = block
-                    DiagnosticsLogStore.record("Settings", "content_capture_disabled=$block")
-                    Toast.makeText(
-                        context,
-                        if (block) "Screen content capture & assist scraping blocked"
-                        else "Restored default screen content capture",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } else {
-                    Toast.makeText(context, "Failed: ${res.combined.take(100)}", Toast.LENGTH_LONG).show()
-                }
-            }
-            false
-        }
-
-        val captivePortalPref = findPreference<TwoStatePreference>(KEY_CAPTIVE_PORTAL_SILENCED)
-        captivePortalPref?.setOnPreferenceChangeListener { _, newValue ->
-            val silence = newValue as? Boolean ?: return@setOnPreferenceChangeListener false
-            if (!ShizukuShell.isAvailable()) {
-                Toast.makeText(context, R.string.tool_requires_shizuku, Toast.LENGTH_SHORT).show()
-                return@setOnPreferenceChangeListener false
-            }
-            lifecycleScope.launch {
-                val cmd = if (silence) "settings put global captive_portal_mode 0" else "settings put global captive_portal_mode 1"
-                val res = ShizukuShell.exec(cmd)
-                if (res.isSuccess) {
-                    captivePortalPref.isChecked = silence
-                    DiagnosticsLogStore.record("Settings", "captive_portal_silenced=$silence")
-                    Toast.makeText(
-                        context,
-                        if (silence) "Captive portal connectivity pings silenced"
-                        else "Restored default captive portal probes",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } else {
-                    Toast.makeText(context, "Failed: ${res.combined.take(100)}", Toast.LENGTH_LONG).show()
-                }
-            }
-            false
-        }
-
-        val forceResizablePref = findPreference<TwoStatePreference>(KEY_FORCE_ALLOW_SPLIT_RESIZABLE)
-        forceResizablePref?.setOnPreferenceChangeListener { _, newValue ->
-            val enable = newValue as? Boolean ?: return@setOnPreferenceChangeListener false
-            if (!ShizukuShell.isAvailable()) {
-                Toast.makeText(context, R.string.tool_requires_shizuku, Toast.LENGTH_SHORT).show()
-                return@setOnPreferenceChangeListener false
-            }
-            lifecycleScope.launch {
-                val v = if (enable) "1" else "0"
-                val cmd = "settings put global force_resizable_activities $v; settings put global enable_freeform_support $v"
-                val res = ShizukuShell.exec(cmd)
-                if (res.isSuccess) {
-                    forceResizablePref.isChecked = enable
-                    DiagnosticsLogStore.record("Settings", "force_resizable_activities=$v")
-                    Toast.makeText(
-                        context,
-                        if (enable) "Forced multi-window & freeform resizability enabled"
-                        else "Restored default app resizability behavior",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } else {
-                    Toast.makeText(context, "Failed: ${res.combined.take(100)}", Toast.LENGTH_LONG).show()
-                }
-            }
-            false
-        }
-
-        val timeoutPref = findPreference<MaterialSliderPreference>(KEY_SCREEN_OFF_TIMEOUT_PRESET)
-        timeoutPref?.setOnPreferenceChangeListener { _, newValue ->
-            val sec = (newValue as? String)?.toLongOrNull() ?: return@setOnPreferenceChangeListener false
-            if (!ShizukuShell.isAvailable()) {
-                Toast.makeText(context, R.string.tool_requires_shizuku, Toast.LENGTH_SHORT).show()
-                return@setOnPreferenceChangeListener false
-            }
-            val ms = sec * 1000L
-            lifecycleScope.launch {
-                val res = ShizukuShell.exec("settings put system screen_off_timeout $ms")
-                if (res.isSuccess) {
-                    timeoutPref.setSliderValue(sec.toFloat(), persist = true)
-                    DiagnosticsLogStore.record("Settings", "screen_off_timeout=${ms}ms")
-                    Toast.makeText(context, "Display sleep timeout updated (${sec}s)", Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(context, "Failed: ${res.combined.take(100)}", Toast.LENGTH_LONG).show()
-                }
-            }
-            false
-        }
-
-        val aggressiveDozePref = findPreference<TwoStatePreference>(KEY_ENHANCED_DOZE_AGGRESSIVE)
-        aggressiveDozePref?.setOnPreferenceChangeListener { _, newValue ->
-            val aggressive = newValue as? Boolean ?: return@setOnPreferenceChangeListener false
-            if (!ShizukuShell.isAvailable()) {
-                Toast.makeText(context, R.string.tool_requires_shizuku, Toast.LENGTH_SHORT).show()
-                return@setOnPreferenceChangeListener false
-            }
-            lifecycleScope.launch {
-                val cmd = if (aggressive) {
-                    "settings put global device_idle_constants inactive_to=15000,sensing_to=0,locating_to=0,motion_inactive_to=0,light_after_inactive_to=30000,idle_after_inactive_to=60000"
-                } else {
-                    "settings delete global device_idle_constants"
-                }
-                val res = ShizukuShell.exec(cmd)
-                if (res.isSuccess) {
-                    aggressiveDozePref.isChecked = aggressive
-                    DiagnosticsLogStore.record("Settings", "enhanced_doze_aggressive=$aggressive")
-                    Toast.makeText(
-                        context,
-                        if (aggressive) "Aggressive Doze idle timing applied"
-                        else "Restored stock Doze idle constants",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } else {
-                    Toast.makeText(context, "Failed: ${res.combined.take(100)}", Toast.LENGTH_LONG).show()
-                }
-            }
-            false
-        }
-
+    private fun setupAdvancedRuntimeActions(context: Context) {
         findPreference<MaterialSliderPreference>(KEY_SHELL_TIMEOUT_SEC)?.setOnPreferenceChangeListener { _, newValue ->
             val sec = (newValue as? String)?.toIntOrNull() ?: 20
             Toast.makeText(context, "Shell timeout updated to ${sec}s", Toast.LENGTH_SHORT).show()
@@ -821,70 +520,6 @@ class SettingsFragment : PreferenceFragmentCompat(), SharedPreferences.OnSharedP
             true
         }
 
-        findPreference<TwoStatePreference>(KEY_HARDWARE_VAULT_ENCRYPTION)?.setOnPreferenceChangeListener { _, newValue ->
-            val enabled = newValue as? Boolean ?: true
-            view?.post {
-                lifecycleScope.launch {
-                    val status = SecureVault.runSelfTest()
-                    Toast.makeText(
-                        context,
-                        if (enabled) "Hardware Vault ON · ${status.detail}" else "Standard Keystore Mode · ${status.detail}",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
-            true
-        }
-
-        findPreference<TwoStatePreference>(KEY_MONOCHROME_FOCUS_MODE)?.setOnPreferenceChangeListener { pref, newValue ->
-            val enabled = newValue as? Boolean ?: return@setOnPreferenceChangeListener false
-            if (!ShizukuShell.isAvailable()) {
-                Toast.makeText(context, R.string.tool_requires_shizuku, Toast.LENGTH_SHORT).show()
-                return@setOnPreferenceChangeListener false
-            }
-            lifecycleScope.launch {
-                val res = moe.shizuku.manager.lab.ShizukuSecretLabEngine.setMonochromeFocus(enabled)
-                if (res.isSuccess) {
-                    (pref as? TwoStatePreference)?.isChecked = enabled
-                    Toast.makeText(
-                        context,
-                        if (enabled) "Monochrome Focus Mode enabled" else "Full color display restored",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } else {
-                    Toast.makeText(context, "Failed: ${res.combined.take(100)}", Toast.LENGTH_LONG).show()
-                }
-            }
-            false
-        }
-
-        findPreference<TwoStatePreference>(KEY_DEMO_MODE_STATUS_BAR)?.setOnPreferenceChangeListener { pref, newValue ->
-            val enabled = newValue as? Boolean ?: return@setOnPreferenceChangeListener false
-            if (!ShizukuShell.isAvailable()) {
-                Toast.makeText(context, R.string.tool_requires_shizuku, Toast.LENGTH_SHORT).show()
-                return@setOnPreferenceChangeListener false
-            }
-            lifecycleScope.launch {
-                val res = moe.shizuku.manager.lab.ShizukuSecretLabEngine.setCleanDemoModeStatusBar(enabled)
-                if (res.isSuccess) {
-                    (pref as? TwoStatePreference)?.isChecked = enabled
-                    Toast.makeText(
-                        context,
-                        if (enabled) "Clean Demo Mode Bar active (12:00 / 100%)" else "Demo Mode exited",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } else {
-                    Toast.makeText(context, "Failed: ${res.combined.take(100)}", Toast.LENGTH_LONG).show()
-                }
-            }
-            false
-        }
-
-        findPreference<Preference>(KEY_MANAGE_QUICK_TILES)?.setOnPreferenceClickListener {
-            moe.shizuku.manager.tiles.QuickTileHelper.showAddTileDialog(requireContext())
-            true
-        }
-
         findPreference<Preference>("action_export_diagnostics")?.setOnPreferenceClickListener {
             Toast.makeText(context, "Generating diagnostics bundle…", Toast.LENGTH_SHORT).show()
             lifecycleScope.launch {
@@ -896,7 +531,7 @@ class SettingsFragment : PreferenceFragmentCompat(), SharedPreferences.OnSharedP
                         val logs = DiagnosticsLogStore.getEntries()
                         val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
                         val report = buildString {
-                            appendLine("=== Shizuku+ Diagnostics Bundle ===")
+                            appendLine("=== Shizuku Xtra Diagnostics Bundle ===")
                             appendLine("Timestamp: $ts")
                             appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE} / SDK ${Build.VERSION.SDK_INT})")
                             val uid = runCatching { if (ShizukuShell.isAvailable()) rikka.shizuku.Shizuku.getUid() else -1 }.getOrDefault(-1)
@@ -914,7 +549,7 @@ class SettingsFragment : PreferenceFragmentCompat(), SharedPreferences.OnSharedP
                             appendLine("--- Recent Diagnostics Logs (${logs.size}) ---")
                             logs.forEach { appendLine(it) }
                         }
-                        val fileName = "ShizukuPlus_Diagnostics_$ts.txt"
+                        val fileName = "ShizukuXtra_Diagnostics_$ts.txt"
                         val publicDownloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
                         val target = runCatching {
                             if (!publicDownloads.exists()) publicDownloads.mkdirs()
@@ -939,21 +574,37 @@ class SettingsFragment : PreferenceFragmentCompat(), SharedPreferences.OnSharedP
             true
         }
 
+        findPreference<Preference>("action_reset_app_settings_only")?.setOnPreferenceClickListener {
+            val performAppReset = {
+                ShizukuSettings.resetAppPreferencesOnly()
+                Toast.makeText(
+                    context,
+                    "App settings restored to defaults (Android system settings untouched)",
+                    Toast.LENGTH_LONG
+                ).show()
+                activity?.recreate()
+            }
+            if (ShizukuSettings.getConfirmDestructiveActions()) {
+                MaterialAlertDialogBuilder(context)
+                    .setTitle("Reset App Settings Only?")
+                    .setMessage(
+                        "Resets Shizuku Xtra preferences (theme, home sections, sliders, switches) back to defaults.\n\n" +
+                            "Your ADB pairing key and Android system settings will NOT be modified."
+                    )
+                    .setPositiveButton("Reset App Settings") { _, _ -> performAppReset() }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            } else {
+                performAppReset()
+            }
+            true
+        }
+
         findPreference<Preference>("action_reset_all_overrides")?.setOnPreferenceClickListener {
-            MaterialAlertDialogBuilder(context)
-                .setTitle("Reset All Shizuku+ System Overrides?")
-                .setMessage(
-                    "Restores stock Android defaults via Shizuku:\n" +
-                        "• System animations → 1.0× & Refresh rate → Dynamic\n" +
-                        "• Private DNS → Automatic & HTTP proxy → Cleared\n" +
-                        "• Secret Lab overrides (DPI/size, battery spoof, Doze, status bar, Wi-Fi scan, heads-up, stay-awake)\n" +
-                        "• Managed App Freezer apps → Unfrozen"
-                )
-                .setPositiveButton("Reset All") { _, _ ->
-                    if (!ShizukuShell.isAvailable()) {
-                        Toast.makeText(context, R.string.tool_requires_shizuku, Toast.LENGTH_SHORT).show()
-                        return@setPositiveButton
-                    }
+            val performOverridesReset = {
+                if (!ShizukuShell.isAvailable()) {
+                    Toast.makeText(context, R.string.tool_requires_shizuku, Toast.LENGTH_SHORT).show()
+                } else {
                     lifecycleScope.launch {
                         val res = ShizukuShell.exec(
                             "settings put global window_animation_scale 1.0; " +
@@ -967,7 +618,6 @@ class SettingsFragment : PreferenceFragmentCompat(), SharedPreferences.OnSharedP
                         val labMsg = ShizukuSecretLabEngine.resetAllLabOverrides()
                         val unfreezeMsg = AppFreezerManager.unfreezeAllManaged()
                         DiagnosticsLogStore.record("Settings", "Unified reset ok=${res.isSuccess}; $labMsg; $unfreezeMsg")
-                        syncLiveSystemTweaks()
                         Toast.makeText(
                             context,
                             "All system & lab overrides reset. $unfreezeMsg",
@@ -975,113 +625,429 @@ class SettingsFragment : PreferenceFragmentCompat(), SharedPreferences.OnSharedP
                         ).show()
                     }
                 }
-                .setNegativeButton(android.R.string.cancel, null)
-                .show()
+            }
+            if (ShizukuSettings.getConfirmDestructiveActions()) {
+                MaterialAlertDialogBuilder(context)
+                    .setTitle("Reset All Shizuku Xtra System Overrides?")
+                    .setMessage(
+                        "Restores stock Android defaults via Shizuku:\n" +
+                            "• System animations → 1.0× & Refresh rate → Dynamic\n" +
+                            "• Private DNS → Automatic & HTTP proxy → Cleared\n" +
+                            "• Secret Lab overrides (DPI/size, battery spoof, Doze, status bar, Wi-Fi scan, heads-up, stay-awake)\n" +
+                            "• Managed App Freezer apps → Unfrozen"
+                    )
+                    .setPositiveButton("Reset All") { _, _ -> performOverridesReset() }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            } else {
+                performOverridesReset()
+            }
             true
         }
-
-        syncLiveSystemTweaks()
     }
 
-    private fun syncLiveSystemTweaks() {
-        if (!ShizukuShell.isAvailable()) return
-        lifecycleScope.launch {
-            val phantomPref = findPreference<TwoStatePreference>(KEY_PHANTOM_KILLER_DISABLED)
-            val animPref = findPreference<MaterialSliderPreference>(KEY_SYSTEM_ANIMATION_SCALE)
-            val fontScalePref = findPreference<MaterialSliderPreference>(KEY_FONT_SCALE_SLIDER)
-            val dpiSliderPref = findPreference<MaterialSliderPreference>(KEY_DISPLAY_DPI_SLIDER)
-            val dnsPref = findPreference<ListPreference>(KEY_QUICK_PRIVATE_DNS)
-            val refreshPref = findPreference<TwoStatePreference>(KEY_PEAK_REFRESH_RATE_LOCK)
-            val adbAuthPref = findPreference<TwoStatePreference>(KEY_ADB_NEVER_REVOKE_AUTH)
-            val hiddenApiPref = findPreference<TwoStatePreference>(KEY_HIDDEN_API_POLICY_UNLOCKED)
-            val contentCapturePref = findPreference<TwoStatePreference>(KEY_CONTENT_CAPTURE_DISABLED)
-            val captivePortalPref = findPreference<TwoStatePreference>(KEY_CAPTIVE_PORTAL_SILENCED)
-            val forceResizablePref = findPreference<TwoStatePreference>(KEY_FORCE_ALLOW_SPLIT_RESIZABLE)
-            val timeoutPref = findPreference<MaterialSliderPreference>(KEY_SCREEN_OFF_TIMEOUT_PRESET)
-            val aggressiveDozePref = findPreference<TwoStatePreference>(KEY_ENHANCED_DOZE_AGGRESSIVE)
-            val monochromePref = findPreference<TwoStatePreference>(KEY_MONOCHROME_FOCUS_MODE)
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val prefRoot = super.onCreateView(inflater, container, savedInstanceState)
+        val ctx = requireContext()
+        val dp = ctx.resources.displayMetrics.density
+        fun d(v: Int) = (v * dp).toInt()
 
-            val kv = withContext(Dispatchers.IO) {
-                val out = ShizukuShell.exec(
-                    """
-                    echo "MON=$(settings get global settings_enable_monitor_phantom_procs 2>/dev/null)"
-                    echo "MAXP=$(device_config get activity_manager max_phantom_processes 2>/dev/null)"
-                    echo "ANIM=$(settings get global animator_duration_scale 2>/dev/null)"
-                    echo "FONTS=$(settings get system font_scale 2>/dev/null)"
-                    echo "DPI=$(wm density 2>/dev/null | tr '\n' ' ')"
-                    echo "DMODE=$(settings get global private_dns_mode 2>/dev/null)"
-                    echo "DSPEC=$(settings get global private_dns_specifier 2>/dev/null)"
-                    echo "MINHZ=$(settings get system min_refresh_rate 2>/dev/null)"
-                    echo "ADBEXP=$(settings get global adb_allowed_connection_time 2>/dev/null)"
-                    echo "HPOL=$(settings get global hidden_api_policy 2>/dev/null)"
-                    echo "CC=$(settings get secure content_capture_enabled 2>/dev/null)"
-                    echo "CAP=$(settings get global captive_portal_mode 2>/dev/null)"
-                    echo "RESIZ=$(settings get global force_resizable_activities 2>/dev/null)"
-                    echo "SCRTO=$(settings get system screen_off_timeout 2>/dev/null)"
-                    echo "DOZE=$(settings get global device_idle_constants 2>/dev/null)"
-                    echo "DALTON=$(settings get secure accessibility_display_daltonizer_enabled 2>/dev/null)"
-                    """.trimIndent()
-                ).stdout
-                out.lineSequence().mapNotNull { line ->
-                    val idx = line.indexOf('=')
-                    if (idx <= 0) null else line.substring(0, idx).trim() to line.substring(idx + 1).trim()
-                }.toMap()
-            }
+        val wrapper = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
 
-            val mon = kv["MON"].orEmpty()
-            val maxP = kv["MAXP"]?.toLongOrNull()
-            val anim = kv["ANIM"]?.toFloatOrNull()
-            val fontScale = kv["FONTS"]?.toFloatOrNull()
-            val dpiRaw = kv["DPI"].orEmpty()
-            val overrideDpi = Regex("""Override density:\s*(\d+)""").find(dpiRaw)?.groupValues?.get(1)?.toIntOrNull()
-            val physicalDpi = Regex("""Physical density:\s*(\d+)""").find(dpiRaw)?.groupValues?.get(1)?.toIntOrNull()
-            val activeDpi = overrideDpi ?: physicalDpi
-            val dnsMode = kv["DMODE"].orEmpty()
-            val dnsSpec = kv["DSPEC"].orEmpty()
-            val minHz = kv["MINHZ"]?.toFloatOrNull() ?: 0f
-            val adbTime = kv["ADBEXP"].orEmpty()
-            val hiddenPol = kv["HPOL"].orEmpty()
-            val cc = kv["CC"].orEmpty()
-            val cap = kv["CAP"].orEmpty()
-            val resiz = kv["RESIZ"].orEmpty()
-            val scrTimeout = kv["SCRTO"]?.toLongOrNull()
-            val dozeConst = kv["DOZE"].orEmpty()
-            val dalton = kv["DALTON"].orEmpty()
+        val surfaceVariant = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorSurfaceContainerHigh, 0xFF1E2228.toInt())
+        val themePrimary = MaterialColors.getColor(ctx, androidx.appcompat.R.attr.colorPrimary, 0xFF8AB4F8.toInt())
+        val onSurface = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorOnSurface, 0xFFE6E9EF.toInt())
+        val onSurfaceVariant = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFF9EA6B2.toInt())
 
-            phantomPref?.isChecked = (mon.equals("false", ignoreCase = true) || (maxP != null && maxP >= 1_000_000L))
-
-            if (anim != null && animPref != null) {
-                animPref.setSliderValue(anim, persist = false)
-            }
-            if (fontScale != null && fontScalePref != null) {
-                fontScalePref.setSliderValue(fontScale, persist = false)
-            }
-            if (activeDpi != null && dpiSliderPref != null) {
-                dpiSliderPref.setSliderValue(activeDpi.toFloat(), persist = false)
-            }
-
-            if (dnsPref != null) {
-                val resolvedDns = when {
-                    dnsMode == "off" -> "off"
-                    dnsMode == "hostname" && dnsPref.findIndexOfValue(dnsSpec) >= 0 -> dnsSpec
-                    else -> "opportunistic"
-                }
-                dnsPref.value = resolvedDns
-            }
-
-            refreshPref?.isChecked = minHz >= 90f
-            adbAuthPref?.isChecked = adbTime == "0"
-            hiddenApiPref?.isChecked = hiddenPol == "1"
-            contentCapturePref?.isChecked = cc == "0"
-            captivePortalPref?.isChecked = cap == "0"
-            forceResizablePref?.isChecked = resiz == "1"
-            aggressiveDozePref?.isChecked = dozeConst.contains("inactive_to=")
-            monochromePref?.isChecked = dalton == "1"
-
-            if (scrTimeout != null && timeoutPref != null) {
-                timeoutPref.setSliderValue((scrTimeout / 1000L).toFloat(), persist = false)
+        val searchCard = MaterialCardView(ctx).apply {
+            radius = d(24).toFloat()
+            cardElevation = 0f
+            strokeWidth = d(1)
+            setStrokeColor(androidx.core.graphics.ColorUtils.setAlphaComponent(themePrimary, 0x66))
+            setCardBackgroundColor(surfaceVariant)
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                setMargins(d(16), d(10), d(16), d(6))
             }
         }
+        searchCardView = searchCard
+
+        val searchRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(d(14), d(4), d(8), d(4))
+        }
+
+        val searchIcon = ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_search_24)
+            setColorFilter(themePrimary)
+            layoutParams = LinearLayout.LayoutParams(d(20), d(20)).apply {
+                marginEnd = d(10)
+            }
+        }
+
+        val searchInput = EditText(ctx).apply {
+            hint = "Search settings…"
+            setTextColor(onSurface)
+            setHintTextColor(onSurfaceVariant)
+            background = null
+            textSize = 14.5f
+            isSingleLine = true
+            setPadding(0, d(8), 0, d(8))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        searchInputView = searchInput
+
+        val countBadge = TextView(ctx).apply {
+            textSize = 11.5f
+            setTextColor(themePrimary)
+            typeface = Typeface.MONOSPACE
+            visibility = View.GONE
+            setPadding(d(6), 0, d(6), 0)
+        }
+        searchCountBadge = countBadge
+
+        val closeBtn = ImageButton(ctx).apply {
+            setImageResource(R.drawable.ic_close_24)
+            setColorFilter(onSurfaceVariant)
+            background = null
+            contentDescription = "Clear or collapse search"
+            setPadding(d(8), d(8), d(8), d(8))
+            layoutParams = LinearLayout.LayoutParams(d(34), d(34))
+            setOnClickListener {
+                if (!searchInput.text.isNullOrEmpty()) {
+                    searchInput.setText("")
+                } else {
+                    collapseSettingsSearch(clearQuery = true)
+                }
+            }
+        }
+
+        searchInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                val q = s?.toString().orEmpty()
+                applySettingsSearchFilter(q)
+            }
+        })
+
+        searchRow.addView(searchIcon)
+        searchRow.addView(searchInput)
+        searchRow.addView(countBadge)
+        searchRow.addView(closeBtn)
+        searchCard.addView(searchRow)
+
+        wrapper.addView(searchCard)
+        wrapper.addView(
+            prefRoot,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        )
+        return wrapper
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, settingsSearchBackCallback)
+        requireActivity().addMenuProvider(object : MenuProvider {
+            override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
+                val item = menu.add(Menu.NONE, R.id.action_search, Menu.NONE, R.string.action_search)
+                item.setIcon(R.drawable.ic_search_24)
+                item.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+            }
+
+            override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
+                if (menuItem.itemId == R.id.action_search) {
+                    if (isSettingsSearchExpanded) {
+                        collapseSettingsSearch(clearQuery = true)
+                    } else {
+                        expandSettingsSearch(focusInput = true)
+                    }
+                    return true
+                }
+                return false
+            }
+        }, viewLifecycleOwner, Lifecycle.State.RESUMED)
+    }
+
+    private fun expandSettingsSearch(focusInput: Boolean) {
+        val card = searchCardView ?: return
+        val input = searchInputView ?: return
+        val dp = resources.displayMetrics.density
+        isSettingsSearchExpanded = true
+        settingsSearchBackCallback.isEnabled = true
+        card.animate().cancel()
+        if (card.visibility != View.VISIBLE) {
+            card.visibility = View.VISIBLE
+            card.translationY = -20f * dp
+            card.alpha = 0f
+        }
+        card.animate()
+            .translationY(0f)
+            .alpha(1f)
+            .setDuration(200L)
+            .setInterpolator(DecelerateInterpolator())
+            .withEndAction {
+                if (focusInput && isSettingsSearchExpanded) {
+                    input.requestFocus()
+                    val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                    imm?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+                }
+            }
+            .start()
+    }
+
+    private fun collapseSettingsSearch(clearQuery: Boolean) {
+        val card = searchCardView ?: return
+        val input = searchInputView ?: return
+        val dp = resources.displayMetrics.density
+        isSettingsSearchExpanded = false
+        settingsSearchBackCallback.isEnabled = false
+        val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.hideSoftInputFromWindow(input.windowToken, 0)
+        input.clearFocus()
+        if (clearQuery && !input.text.isNullOrEmpty()) {
+            input.setText("")
+        }
+        card.animate().cancel()
+        card.animate()
+            .translationY(-18f * dp)
+            .alpha(0f)
+            .setDuration(170L)
+            .setInterpolator(DecelerateInterpolator())
+            .withEndAction {
+                if (!isSettingsSearchExpanded) {
+                    card.visibility = View.GONE
+                    card.translationY = 0f
+                    card.alpha = 1f
+                }
+            }
+            .start()
+    }
+
+    private fun formatExperimentalSummary(baseSummary: CharSequence?, themePrimary: Int): CharSequence {
+        val cleanBase = baseSummary?.toString().orEmpty()
+            .removeSuffix("\nexperimental")
+            .removeSuffix("experimental")
+            .trimEnd()
+        val sb = SpannableStringBuilder()
+        if (cleanBase.isNotEmpty()) {
+            sb.append(cleanBase)
+            sb.append('\n')
+        }
+        val tagStart = sb.length
+        sb.append("experimental")
+        val tagEnd = sb.length
+        sb.setSpan(ForegroundColorSpan(themePrimary), tagStart, tagEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        sb.setSpan(RelativeSizeSpan(0.78f), tagStart, tagEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        sb.setSpan(StyleSpan(Typeface.BOLD), tagStart, tagEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        return sb
+    }
+
+    private fun isExperimentalPrefAllowed(key: String?): Boolean {
+        if (key == null || !EXPERIMENTAL_PREF_KEYS.contains(key)) return true
+        if (key == "action_emergency_kill_switch") {
+            return ShizukuSettings.isPowerUserUnlocked() || EmergencyKillSwitchEngine.isHalted()
+        }
+        return ShizukuSettings.isPowerUserUnlocked()
+    }
+
+    /**
+     * Enforces strict gating of ALL experimental settings until experimental features are unlocked,
+     * and applies a small theme-colored "experimental" label underneath each unlocked experimental setting.
+     */
+    private fun applyExperimentalSettingsState() {
+        val ctx = context ?: return
+        val screen = preferenceScreen ?: return
+        val themePrimary = MaterialColors.getColor(ctx, androidx.appcompat.R.attr.colorPrimary, 0xFF8AB4F8.toInt())
+
+        // Update Kill Switch title/summary before formatting
+        killSwitchPref?.apply {
+            title = if (EmergencyKillSwitchEngine.isHalted()) "Kill Switch (HALTED)" else "Kill Switch"
+            val baseText = if (EmergencyKillSwitchEngine.isHalted()) {
+                "App is currently halted — tap to open Revival Options"
+            } else {
+                "Halt all app functions, monitors, workers, firewall/proxy overrides & daemon"
+            }
+            originalPlainSummaries["action_emergency_kill_switch"] = baseText
+            summary = formatExperimentalSummary(baseText, themePrimary)
+        }
+
+        // Capture baseline visibility for non-experimental preferences on first pass
+        if (baselinePreferenceVisibility.isEmpty()) {
+            for (i in 0 until screen.preferenceCount) {
+                val item = screen.getPreference(i)
+                baselinePreferenceVisibility[item] = item.isVisible
+                if (item is PreferenceGroup) {
+                    for (j in 0 until item.preferenceCount) {
+                        val child = item.getPreference(j)
+                        baselinePreferenceVisibility[child] = child.isVisible
+                    }
+                }
+            }
+        }
+
+        for (i in 0 until screen.preferenceCount) {
+            val item = screen.getPreference(i)
+            if (item is PreferenceGroup) {
+                var visibleCount = 0
+                for (j in 0 until item.preferenceCount) {
+                    val child = item.getPreference(j)
+                    val key = child.key
+                    val isExp = key != null && EXPERIMENTAL_PREF_KEYS.contains(key)
+                    if (isExp) {
+                        val allowed = isExperimentalPrefAllowed(key)
+                        baselinePreferenceVisibility[child] = allowed
+                        child.isVisible = allowed
+                        if (allowed && key != "action_emergency_kill_switch") {
+                            if (child is ListPreference) {
+                                child.summaryProvider = SummaryProvider<ListPreference> { lp ->
+                                    formatExperimentalSummary(lp.entry?.toString().orEmpty(), themePrimary)
+                                }
+                            } else {
+                                val rawSummary = originalPlainSummaries.getOrPut(key) {
+                                    child.summary?.toString().orEmpty()
+                                }
+                                child.summary = formatExperimentalSummary(rawSummary, themePrimary)
+                            }
+                        }
+                        if (allowed) visibleCount++
+                    } else {
+                        val baseVis = baselinePreferenceVisibility[child] ?: true
+                        child.isVisible = baseVis
+                        if (baseVis) visibleCount++
+                    }
+                }
+                val catVisible = visibleCount > 0
+                baselinePreferenceVisibility[item] = catVisible
+                item.isVisible = catVisible
+            } else {
+                val key = item.key
+                if (key != null && EXPERIMENTAL_PREF_KEYS.contains(key)) {
+                    val allowed = isExperimentalPrefAllowed(key)
+                    baselinePreferenceVisibility[item] = allowed
+                    item.isVisible = allowed
+                }
+            }
+        }
+
+        if (currentSearchQuery.isNotBlank()) {
+            applySettingsSearchFilter(currentSearchQuery)
+        }
+    }
+
+    private fun applySettingsSearchFilter(rawQuery: String) {
+        val screen = preferenceScreen ?: return
+        val query = rawQuery.trim().lowercase(Locale.ROOT)
+        currentSearchQuery = query
+
+        if (query.isEmpty()) {
+            applyExperimentalSettingsState()
+            searchCountBadge?.visibility = View.GONE
+            return
+        }
+
+        val tokens = query.split(Regex("\\s+")).filter { it.isNotBlank() }
+        var totalMatches = 0
+
+        for (i in 0 until screen.preferenceCount) {
+            val item = screen.getPreference(i)
+            if (item.key == "empty") {
+                item.isVisible = false
+                continue
+            }
+            if (item is PreferenceGroup) {
+                val catTitle = item.title?.toString().orEmpty().lowercase(Locale.ROOT)
+                var visibleInGroup = 0
+                for (j in 0 until item.preferenceCount) {
+                    val child = item.getPreference(j)
+                    val allowed = isExperimentalPrefAllowed(child.key) &&
+                        (baselinePreferenceVisibility[child] ?: true)
+                    if (!allowed) {
+                        child.isVisible = false
+                        continue
+                    }
+                    val haystack = buildString {
+                        append(child.title?.toString().orEmpty()).append(' ')
+                        append(child.summary?.toString().orEmpty()).append(' ')
+                        append(child.key.orEmpty()).append(' ')
+                        append(catTitle)
+                    }.lowercase(Locale.ROOT)
+                    val matches = tokens.all { haystack.contains(it) }
+                    child.isVisible = matches
+                    if (matches) {
+                        visibleInGroup++
+                        totalMatches++
+                    }
+                }
+                item.isVisible = visibleInGroup > 0
+            } else {
+                val allowed = isExperimentalPrefAllowed(item.key) &&
+                    (baselinePreferenceVisibility[item] ?: true)
+                val haystack = "${item.title?.toString().orEmpty()} ${item.summary?.toString().orEmpty()} ${item.key.orEmpty()}".lowercase(Locale.ROOT)
+                val matches = allowed && tokens.all { haystack.contains(it) }
+                item.isVisible = matches
+                if (matches) totalMatches++
+            }
+        }
+
+        searchCountBadge?.apply {
+            text = "$totalMatches"
+            visibility = View.VISIBLE
+        }
+    }
+
+    private fun showManageHomeSectionsDialog(context: Context) {
+        val sectionDefs = listOf(
+            HomeAdapter.SECTION_DEFAULT_SECURITY to "Security (Firewall, Tracker Blocker, Permissions, Policy)",
+            HomeAdapter.SECTION_DEFAULT_MONITORING to "Monitoring (Device, Kernel, Battery)",
+            HomeAdapter.SECTION_DEFAULT_APP_CONTROL to "App Control (Debloater, App Freezer)",
+            HomeAdapter.SECTION_DEFAULT_AUTOMATION to "Automation (Scripts, Automation Center)",
+            HomeAdapter.SECTION_DEFAULT_MORE to "More (Hide Shizuku, Developer Guide)"
+        )
+        val labels = sectionDefs.map { it.second }.toTypedArray()
+        val currentlyHidden = ShizukuSettings.getHiddenHomeSections()
+        val checked = BooleanArray(sectionDefs.size) { idx ->
+            !currentlyHidden.contains(sectionDefs[idx].first)
+        }
+
+        MaterialAlertDialogBuilder(context)
+            .setTitle("Home Sections")
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                checked[which] = isChecked
+            }
+            .setPositiveButton("Save") { _, _ ->
+                val newHidden = HashSet<String>()
+                sectionDefs.forEachIndexed { idx, pair ->
+                    if (!checked[idx]) newHidden.add(pair.first)
+                }
+                ShizukuSettings.setHiddenHomeSections(newHidden)
+                Toast.makeText(
+                    context,
+                    if (newHidden.isEmpty()) "All Home sections visible"
+                    else "${newHidden.size} Home section(s) hidden",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            .setNeutralButton("Expand All") { _, _ ->
+                ShizukuSettings.setCollapsedHomeSections(emptySet())
+                Toast.makeText(context, "Expanded all collapsed Home sections", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     override fun onResume() {
@@ -1089,7 +1055,7 @@ class SettingsFragment : PreferenceFragmentCompat(), SharedPreferences.OnSharedP
         preferenceScreen.sharedPreferences?.registerOnSharedPreferenceChangeListener(this)
         ShizukuStateMachine.addListener(stateListener)
         findPreference<TwoStatePreference>(KEY_SU_BRIDGE_ENABLED)?.isChecked = ShizukuSettings.isSuBridgeEnabled()
-        syncLiveSystemTweaks()
+        applyExperimentalSettingsState()
     }
 
     override fun onPause() {
@@ -1111,22 +1077,64 @@ class SettingsFragment : PreferenceFragmentCompat(), SharedPreferences.OnSharedP
     ): RecyclerView {
         val recyclerView = super.onCreateRecyclerView(inflater, parent, savedInstanceState)
 
+        val initLeft = recyclerView.paddingLeft
+        val initTop = recyclerView.paddingTop
+        val initRight = recyclerView.paddingRight
+        val initBottom = recyclerView.paddingBottom
+        val widthDp = resources.configuration.screenWidthDp
+        val wideSideBonusPx = if (widthDp > 680) {
+            (((widthDp - 680) / 2f).coerceAtMost(84f) * resources.displayMetrics.density).toInt()
+        } else {
+            0
+        }
+        recyclerView.clipToPadding = false
+
         ViewCompat.setOnApplyWindowInsetsListener(recyclerView) { v, insets ->
             val systemBarsInsets = insets.getInsets(Type.systemBars() or Type.displayCutout())
-            recyclerView.addItemSpacing(
-                left = systemBarsInsets.left.toFloat(),
-                right = systemBarsInsets.right.toFloat()
-            )
-            recyclerView.setPadding(
-                recyclerView.paddingLeft,
-                recyclerView.paddingTop,
-                recyclerView.paddingRight,
-                systemBarsInsets.bottom
+            v.setPadding(
+                initLeft + systemBarsInsets.left + wideSideBonusPx,
+                initTop,
+                initRight + systemBarsInsets.right + wideSideBonusPx,
+                initBottom + systemBarsInsets.bottom
             )
             insets
         }
+        ViewCompat.requestApplyInsets(recyclerView)
 
         recyclerView.fixEdgeEffect()
+
+        val touchSlop = ViewConfiguration.get(requireContext()).scaledTouchSlop
+        val expandThresholdPx = 40f * resources.displayMetrics.density
+        var downY = 0f
+        var startedAtTop = false
+        recyclerView.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
+            override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        downY = e.y
+                        startedAtTop = !rv.canScrollVertically(-1)
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dy = e.y - downY
+                        if (startedAtTop && !isSettingsSearchExpanded && dy > expandThresholdPx && dy > touchSlop) {
+                            startedAtTop = false
+                            expandSettingsSearch(focusInput = false)
+                        }
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        startedAtTop = false
+                    }
+                }
+                return false
+            }
+        })
+        recyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
+                if (dy > 14 && isSettingsSearchExpanded && currentSearchQuery.isBlank()) {
+                    collapseSettingsSearch(clearQuery = false)
+                }
+            }
+        })
 
         return recyclerView
     }

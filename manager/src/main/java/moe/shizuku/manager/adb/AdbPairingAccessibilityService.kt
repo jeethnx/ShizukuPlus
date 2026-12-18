@@ -8,8 +8,10 @@ import android.os.Looper
 import android.widget.Toast
 import android.provider.Settings
 import android.content.ActivityNotFoundException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
@@ -28,6 +30,7 @@ class AdbPairingAccessibilityService : AccessibilityService() {
     var password: String? = null
 
     private val handler = Handler(Looper.getMainLooper())
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -73,22 +76,25 @@ class AdbPairingAccessibilityService : AccessibilityService() {
             ?.value
             ?.let { password = it }
 
-        if (port != null && password != null) {
-            val port = port!!
-            val password = password!!
-
+        val currentPort = port
+        val currentPassword = password
+        if (currentPort != null && currentPassword != null) {
             var toastMsg = getString(R.string.notification_adb_pairing_failed_title)
-            GlobalScope.launch(Dispatchers.IO) {
+            serviceScope.launch {
                 val host = "127.0.0.1"
 
                 val key = try {
                     AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getPreferences()), "shizuku")
                 } catch (e: Throwable) {
                     toastMsg = getString(R.string.adb_error_key_store)
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(this@AdbPairingAccessibilityService, toastMsg, Toast.LENGTH_LONG).show()
+                    }
+                    disableSelf()
                     return@launch
                 }
 
-                AdbPairingClient(host, port, password, key).runCatching {
+                AdbPairingClient(host, currentPort, currentPassword, key).runCatching {
                     start()
                 }.onFailure {
                     when (it) {
@@ -118,6 +124,7 @@ class AdbPairingAccessibilityService : AccessibilityService() {
 
     override fun onUnbind(intent: Intent?): Boolean {
         handler.removeCallbacksAndMessages(null)
+        serviceScope.cancel()
         return super.onUnbind(intent)
     }
 

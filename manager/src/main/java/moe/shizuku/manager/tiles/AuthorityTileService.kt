@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.adb.WadbAutoFetcher
 import moe.shizuku.manager.tools.PrivilegeEscalator
 import moe.shizuku.manager.utils.ShizukuShell
@@ -34,12 +35,21 @@ class AuthorityTileService : TileService() {
     override fun onClick() {
         super.onClick()
         unlockAndRun {
+            if (ShizukuSettings.isEmergencyKillSwitchActive()) {
+                refreshTile()
+                Toast.makeText(
+                    applicationContext,
+                    "Kill Switch active — open Revival Options in Shizuku Xtra first",
+                    Toast.LENGTH_LONG
+                ).show()
+                return@unlockAndRun
+            }
             scope?.launch {
                 if (!ShizukuShell.isAvailable()) {
                     WadbAutoFetcher.tryAutoStartInBackground(applicationContext, "AuthorityTile", 7_000L)
                 }
                 if (!ShizukuShell.isAvailable()) {
-                    Toast.makeText(applicationContext, "Shizuku+ offline — start Shizuku first", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(applicationContext, "Shizuku Xtra offline — start Shizuku first", Toast.LENGTH_SHORT).show()
                     refreshTile()
                     return@launch
                 }
@@ -57,6 +67,14 @@ class AuthorityTileService : TileService() {
 
     private fun refreshTile() {
         val tile = qsTile ?: return
+        if (ShizukuSettings.isEmergencyKillSwitchActive()) {
+            tile.state = Tile.STATE_UNAVAILABLE
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                tile.subtitle = "Halted (Kill Switch)"
+            }
+            tile.updateTile()
+            return
+        }
         val running = ShizukuShell.isAvailable()
         tile.state = if (running) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

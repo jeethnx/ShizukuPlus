@@ -61,7 +61,6 @@ public class ShizukuSettings {
         public static final String KEY_TERMINAL_EXTRA_KEYS_VISIBLE = "terminal_extra_keys_visible";
         public static final String KEY_TERMINAL_HAPTIC_FEEDBACK = "terminal_haptic_feedback";
         public static final String KEY_TERMINAL_SCROLLBACK_LINES = "terminal_scrollback_lines";
-        public static final String KEY_HARDWARE_VAULT_ENCRYPTION = "hardware_vault_encryption";
         public static final String KEY_SHELL_TIMEOUT_SEC = "shell_timeout_sec";
         public static final String KEY_AUTO_HIBERNATE_ON_CONNECT = "auto_hibernate_on_connect";
         public static final String KEY_APK_INSTALL_AUTO_GRANT = "apk_install_auto_grant";
@@ -100,6 +99,16 @@ public class ShizukuSettings {
         public static final String KEY_DEMO_MODE_STATUS_BAR = "demo_mode_status_bar";
         public static final String KEY_KEEP_SCREEN_ON_IN_APP = "keep_screen_on_in_app";
         public static final String KEY_MANAGE_QUICK_TILES = "action_manage_quick_tiles";
+        public static final String KEY_EMERGENCY_KILL_SWITCH_ACTIVE = "emergency_kill_switch_active";
+        public static final String KEY_POWER_USER_UNLOCKED = "power_user_tools_unlocked";
+        public static final String KEY_CONFIRM_DESTRUCTIVE_ACTIONS = "confirm_destructive_actions";
+        public static final String KEY_APP_HAPTIC_FEEDBACK = "app_haptic_feedback";
+        public static final String KEY_COLLAPSED_HOME_SECTIONS = "collapsed_home_sections";
+        public static final String KEY_HIDDEN_HOME_SECTIONS = "hidden_home_sections";
+        public static final String KEY_KILL_SWITCH_AUDIT_JSON = "kill_switch_audit_snapshot";
+        public static final String KEY_ACTIVE_OVERRIDES_DRAWER_ENABLED = "active_overrides_drawer_enabled";
+        public static final String KEY_ACTIVE_SYSTEM_PROFILE = "active_system_profile_id";
+        public static final String KEY_SYSTEM_PROFILE_SNAPSHOT_JSON = "system_profile_snapshot_json";
     }
 
     public static class UpdateMode {
@@ -385,10 +394,6 @@ public class ShizukuSettings {
         }
     }
 
-    public static boolean isHardwareVaultEnabled() {
-        return getPreferences().getBoolean(Keys.KEY_HARDWARE_VAULT_ENCRYPTION, true);
-    }
-
     public static long getShellTimeoutMs() {
         try {
             int sec = Integer.parseInt(getPreferences().getString(Keys.KEY_SHELL_TIMEOUT_SEC, "20"));
@@ -503,5 +508,127 @@ public class ShizukuSettings {
 
     public static boolean getKeepScreenOnInApp() {
         return getPreferences().getBoolean(Keys.KEY_KEEP_SCREEN_ON_IN_APP, false);
+    }
+
+    public static boolean isEmergencyKillSwitchActive() {
+        return getPreferences().getBoolean(Keys.KEY_EMERGENCY_KILL_SWITCH_ACTIVE, false);
+    }
+
+    public static void setEmergencyKillSwitchActive(boolean active) {
+        getPreferences().edit().putBoolean(Keys.KEY_EMERGENCY_KILL_SWITCH_ACTIVE, active).apply();
+    }
+
+    public static boolean isPowerUserUnlocked() {
+        return getPreferences().getBoolean(Keys.KEY_POWER_USER_UNLOCKED, false);
+    }
+
+    public static void setPowerUserUnlocked(boolean unlocked) {
+        getPreferences().edit().putBoolean(Keys.KEY_POWER_USER_UNLOCKED, unlocked).apply();
+    }
+
+    public static boolean getConfirmDestructiveActions() {
+        return getPreferences().getBoolean(Keys.KEY_CONFIRM_DESTRUCTIVE_ACTIONS, true);
+    }
+
+    public static void setConfirmDestructiveActions(boolean enabled) {
+        getPreferences().edit().putBoolean(Keys.KEY_CONFIRM_DESTRUCTIVE_ACTIONS, enabled).apply();
+    }
+
+    public static boolean getAppHapticFeedback() {
+        return getPreferences().getBoolean(Keys.KEY_APP_HAPTIC_FEEDBACK, true);
+    }
+
+    public static void setAppHapticFeedback(boolean enabled) {
+        getPreferences().edit().putBoolean(Keys.KEY_APP_HAPTIC_FEEDBACK, enabled).apply();
+    }
+
+    @NonNull
+    public static java.util.Set<String> getCollapsedHomeSections() {
+        java.util.Set<String> saved = getPreferences().getStringSet(Keys.KEY_COLLAPSED_HOME_SECTIONS, null);
+        return saved != null ? new java.util.HashSet<>(saved) : new java.util.HashSet<>();
+    }
+
+    public static void setCollapsedHomeSections(@NonNull java.util.Set<String> ids) {
+        getPreferences().edit().putStringSet(Keys.KEY_COLLAPSED_HOME_SECTIONS, new java.util.HashSet<>(ids)).apply();
+    }
+
+    @NonNull
+    public static java.util.Set<String> getHiddenHomeSections() {
+        java.util.Set<String> saved = getPreferences().getStringSet(Keys.KEY_HIDDEN_HOME_SECTIONS, null);
+        return saved != null ? new java.util.HashSet<>(saved) : new java.util.HashSet<>();
+    }
+
+    public static void setHiddenHomeSections(@NonNull java.util.Set<String> ids) {
+        getPreferences().edit().putStringSet(Keys.KEY_HIDDEN_HOME_SECTIONS, new java.util.HashSet<>(ids)).apply();
+    }
+
+    @NonNull
+    public static String getKillSwitchAuditJson() {
+        String raw = getPreferences().getString(Keys.KEY_KILL_SWITCH_AUDIT_JSON, "");
+        return raw != null ? raw : "";
+    }
+
+    public static void setKillSwitchAuditJson(@NonNull String json) {
+        getPreferences().edit().putString(Keys.KEY_KILL_SWITCH_AUDIT_JSON, json).apply();
+    }
+
+    public static boolean isActiveOverridesDrawerEnabled() {
+        return getPreferences().getBoolean(Keys.KEY_ACTIVE_OVERRIDES_DRAWER_ENABLED, false);
+    }
+
+    public static void setActiveOverridesDrawerEnabled(boolean enabled) {
+        getPreferences().edit().putBoolean(Keys.KEY_ACTIVE_OVERRIDES_DRAWER_ENABLED, enabled).apply();
+    }
+
+    @NonNull
+    public static String getActiveSystemProfileId() {
+        String raw = getPreferences().getString(Keys.KEY_ACTIVE_SYSTEM_PROFILE, "stock");
+        return raw != null && !raw.isEmpty() ? raw : "stock";
+    }
+
+    public static void setActiveSystemProfileId(@NonNull String profileId) {
+        getPreferences().edit().putString(Keys.KEY_ACTIVE_SYSTEM_PROFILE, profileId).apply();
+    }
+
+    @NonNull
+    public static String getSystemProfileSnapshotJson() {
+        String raw = getPreferences().getString(Keys.KEY_SYSTEM_PROFILE_SNAPSHOT_JSON, "");
+        return raw != null ? raw : "";
+    }
+
+    public static void setSystemProfileSnapshotJson(@NonNull String json) {
+        getPreferences().edit().putString(Keys.KEY_SYSTEM_PROFILE_SNAPSHOT_JSON, json).apply();
+    }
+
+    /**
+     * Resets Shizuku Xtra app preferences back to clean defaults while preserving
+     * Wireless ADB pairing key material so the user doesn't have to re-pair unless doing a full wipe.
+     */
+    public static void resetAppPreferencesOnly() {
+        SharedPreferences prefs = getPreferences();
+        String adbKey = prefs.getString("adbkey", null);
+        boolean powerUnlocked = isPowerUserUnlocked();
+        SharedPreferences.Editor editor = prefs.edit().clear();
+        if (adbKey != null) {
+            editor.putString("adbkey", adbKey);
+        }
+        if (powerUnlocked) {
+            editor.putBoolean(Keys.KEY_POWER_USER_UNLOCKED, true);
+        }
+        editor.commit();
+    }
+
+    /**
+     * Full factory preference reset: clears all app settings, experimental unlock state,
+     * kill switch state, and audit snapshots while preserving Wireless ADB pairing key material.
+     */
+    public static void resetAppPreferencesToFactory() {
+        SharedPreferences prefs = getPreferences();
+        String adbKey = prefs.getString("adbkey", null);
+        SharedPreferences.Editor editor = prefs.edit().clear();
+        if (adbKey != null) {
+            editor.putString("adbkey", adbKey);
+        }
+        editor.commit();
     }
 }

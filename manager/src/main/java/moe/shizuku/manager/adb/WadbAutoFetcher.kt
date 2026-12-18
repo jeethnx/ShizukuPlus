@@ -170,6 +170,10 @@ object WadbAutoFetcher {
         reason: String,
         timeoutMs: Long = 8_000L
     ): Boolean {
+        if (ShizukuSettings.isEmergencyKillSwitchActive()) {
+            Log.i(TAG, "Auto-fetch ($reason) blocked: Emergency Kill Switch is active")
+            return false
+        }
         val appContext = context.applicationContext
         if (ShizukuStateMachine.isRunning() || runCatching { Shizuku.pingBinder() }.getOrDefault(false)) {
             return true

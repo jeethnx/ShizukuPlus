@@ -327,7 +327,7 @@ class NetworkSecurityActivity : AppBarActivity() {
                     0 -> startActivity(
                         RishTerminalActivity.createIntent(
                             this,
-                            "ss -tulpn 2>/dev/null || netstat -tulpn 2>/dev/null || cat /proc/net/tcp /proc/net/tcp6"
+                            "shz-sockets 45"
                         )
                     )
                     1 -> {

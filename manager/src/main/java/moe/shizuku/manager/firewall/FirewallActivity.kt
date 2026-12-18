@@ -25,10 +25,17 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
+import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.app.AppBarActivity
 import moe.shizuku.manager.rish.RishTerminalActivity
 import moe.shizuku.manager.utils.ShizukuShell
@@ -42,6 +49,7 @@ class FirewallActivity : AppBarActivity() {
     private lateinit var deviceWideBadges: TextView
     private lateinit var securityBanner: TextView
     private lateinit var modeBtn: MaterialButton
+    private lateinit var liveWatchBtn: MaterialButton
     private lateinit var deviceShieldBtn: MaterialButton
     private lateinit var presetsBtn: MaterialButton
     private lateinit var searchEdit: EditText
@@ -52,11 +60,14 @@ class FirewallActivity : AppBarActivity() {
 
     private var deviceStatus: DeviceWideStatus? = null
     private var securityPosture: FirewallSecurityPosture? = null
+    private var liveWatchEnabled = false
+    private var liveWatchJob: Job? = null
 
     private val allApps = mutableListOf<FirewallAppItem>()
     private val filteredApps = mutableListOf<FirewallAppItem>()
     private val allSockets = mutableListOf<LiveSocketEntry>()
     private val filteredSockets = mutableListOf<LiveSocketEntry>()
+    private val socketsByUid = HashMap<Int, List<LiveSocketEntry>>()
 
     private var currentFilter = Filter.ALL
     private var searchQuery = ""
@@ -85,6 +96,7 @@ class FirewallActivity : AppBarActivity() {
         deviceWideBadges = findViewById(R.id.firewall_device_wide_badges)
         securityBanner = findViewById(R.id.firewall_security_banner)
         modeBtn = findViewById(R.id.btn_fw_mode)
+        liveWatchBtn = findViewById(R.id.btn_fw_live_watch)
         deviceShieldBtn = findViewById(R.id.btn_fw_device_shield)
         presetsBtn = findViewById(R.id.btn_fw_presets)
         searchEdit = findViewById(R.id.firewall_search)
@@ -99,6 +111,7 @@ class FirewallActivity : AppBarActivity() {
         recyclerView.adapter = appAdapter
 
         syncMasterHeader()
+        updateLiveWatchButton()
 
         masterSwitch.setOnCheckedChangeListener { _, isChecked ->
             if (suppressMasterSwitch) return@setOnCheckedChangeListener
@@ -117,9 +130,12 @@ class FirewallActivity : AppBarActivity() {
         }
 
         modeBtn.setOnClickListener { showModePickerDialog() }
+        liveWatchBtn.setOnClickListener { toggleLiveWatcher() }
         deviceShieldBtn.setOnClickListener { showDeviceShieldControlsDialog() }
         presetsBtn.setOnClickListener { showPresetsDialog() }
         securityBanner.setOnClickListener { showSecurityGuardDialog() }
+        engineInfo.setOnClickListener { showSecurityGuardDialog() }
+        deviceWideBadges.setOnClickListener { showDeviceShieldControlsDialog() }
 
         searchEdit.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -187,28 +203,115 @@ class FirewallActivity : AppBarActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (liveWatchEnabled) startLiveWatchLoop()
+    }
+
+    override fun onPause() {
+        liveWatchJob?.cancel()
+        liveWatchJob = null
+        super.onPause()
+    }
+
+    private fun toggleLiveWatcher() {
+        if (ShizukuSettings.isEmergencyKillSwitchActive()) {
+            Toast.makeText(this, "Kill Switch active — open Revival Options first", Toast.LENGTH_SHORT).show()
+            return
+        }
+        liveWatchEnabled = !liveWatchEnabled
+        updateLiveWatchButton()
+        if (liveWatchEnabled) {
+            startLiveWatchLoop()
+            Toast.makeText(this, "Live connection watcher active (3s refresh)", Toast.LENGTH_SHORT).show()
+        } else {
+            liveWatchJob?.cancel()
+            liveWatchJob = null
+        }
+    }
+
+    private fun updateLiveWatchButton() {
+        liveWatchBtn.text = if (liveWatchEnabled) "● Live (3s)" else "Live Watch"
+        liveWatchBtn.setTextColor(
+            if (liveWatchEnabled) resolveAttrColor(androidx.appcompat.R.attr.colorPrimary)
+            else resolveAttrColor(android.R.attr.textColorPrimary)
+        )
+    }
+
+    private fun startLiveWatchLoop() {
+        liveWatchJob?.cancel()
+        liveWatchJob = lifecycleScope.launch {
+            while (isActive && liveWatchEnabled && !ShizukuSettings.isEmergencyKillSwitchActive()) {
+                refreshSocketsInPlace()
+                delay(3_000L)
+            }
+        }
+    }
+
+    private fun formatEndpoint(s: LiveSocketEntry): String {
+        val target = if (s.remoteHost.isNotBlank()) "${s.remoteHost}:${s.remotePort}" else "${s.remoteAddress}:${s.remotePort}"
+        val tag = when {
+            s.threatTag.startsWith("MALWARE") -> " [MALWARE]"
+            s.threatTag.startsWith("TRACKER") -> " [TRACKER]"
+            s.threatTag.startsWith("CLEARTEXT") -> " [HTTP]"
+            s.threatTag.startsWith("RISKY") -> " [RISKY]"
+            else -> ""
+        }
+        return "$target$tag"
+    }
+
+    private fun rebuildAppSocketOverlay(sockets: List<LiveSocketEntry>) {
+        socketsByUid.clear()
+        sockets.groupBy { it.uid }.forEach { (uid, list) ->
+            socketsByUid[uid] = list
+        }
+        for (i in allApps.indices) {
+            val app = allApps[i]
+            val appSocks = socketsByUid[app.uid].orEmpty()
+            val externalEndpoints = appSocks
+                .filter { it.remotePort > 0 && it.remoteAddress != "0.0.0.0" && it.remoteAddress != "127.0.0.1" && it.remoteAddress != "::" && it.remoteAddress != "::1" }
+                .map { formatEndpoint(it) }
+                .distinct()
+            val hasThreat = appSocks.any { it.isSuspicious }
+            allApps[i] = app.copy(
+                liveSocketCount = appSocks.size,
+                liveEndpoints = externalEndpoints,
+                hasThreatConnection = hasThreat
+            )
+        }
+    }
+
+    private suspend fun refreshSocketsInPlace() {
+        val sockets = FirewallManager.parseLiveSocketsEnriched(applicationContext, resolveHostnames = true)
+        allSockets.clear()
+        allSockets.addAll(sockets)
+        securityPosture = FirewallManager.inspectSecurityPosture(sockets)
+        rebuildAppSocketOverlay(sockets)
+        syncMasterHeader()
+        applyFilter()
+    }
+
     private fun reloadAll() {
         progressBar.visibility = View.VISIBLE
         summaryText.text = getString(R.string.debloater_loading)
         lifecycleScope.launch {
             deviceStatus = FirewallManager.readDeviceWideStatus()
-            val sockets = FirewallManager.parseLiveSockets(applicationContext)
+            val sockets = FirewallManager.parseLiveSocketsEnriched(applicationContext, resolveHostnames = true)
             allSockets.clear()
             allSockets.addAll(sockets)
             securityPosture = FirewallManager.inspectSecurityPosture(sockets)
 
             val apps = FirewallManager.loadInternetApps(applicationContext, includeSocketCounts = false)
-            val counts = sockets.groupingBy { it.uid }.eachCount()
             allApps.clear()
-            allApps.addAll(
-                apps.map { it.copy(liveSocketCount = counts[it.uid] ?: 0) }
-                    .sortedWith(
-                        compareByDescending<FirewallAppItem> { it.liveSocketCount > 0 }
-                            .thenByDescending { it.isBlocked }
-                            .thenByDescending { it.isBgRestricted }
-                            .thenBy { it.isSystem }
-                            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.label }
-                    )
+            allApps.addAll(apps)
+            rebuildAppSocketOverlay(sockets)
+            allApps.sortWith(
+                compareByDescending<FirewallAppItem> { it.hasThreatConnection }
+                    .thenByDescending { it.liveSocketCount > 0 }
+                    .thenByDescending { it.isBlocked }
+                    .thenByDescending { it.isBgRestricted }
+                    .thenBy { it.isSystem }
+                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.label }
             )
             progressBar.visibility = View.GONE
             syncMasterHeader()
@@ -218,15 +321,10 @@ class FirewallActivity : AppBarActivity() {
 
     private fun reloadLiveSockets() {
         progressBar.visibility = View.VISIBLE
-        summaryText.text = "Inspecting live /proc/net sockets…"
+        summaryText.text = "Inspecting live /proc/net sockets & hostnames…"
         lifecycleScope.launch {
-            val sockets = FirewallManager.parseLiveSockets(applicationContext)
-            allSockets.clear()
-            allSockets.addAll(sockets)
-            securityPosture = FirewallManager.inspectSecurityPosture(sockets)
+            refreshSocketsInPlace()
             progressBar.visibility = View.GONE
-            syncMasterHeader()
-            applyFilter()
         }
     }
 
@@ -239,13 +337,17 @@ class FirewallActivity : AppBarActivity() {
                     !s.appLabel.lowercase().contains(q) &&
                     !s.packageName.lowercase().contains(q) &&
                     !s.remoteAddress.lowercase().contains(q) &&
+                    !s.remoteHost.lowercase().contains(q) &&
+                    !s.threatTag.lowercase().contains(q) &&
                     !s.state.lowercase().contains(q) &&
                     !s.remotePort.toString().contains(q)
                 ) continue
                 filteredSockets.add(s)
             }
             val established = filteredSockets.count { it.state == "ESTABLISHED" }
-            summaryText.text = "${filteredSockets.size} active sockets ($established ESTABLISHED) · tap any row to block app"
+            val flagged = filteredSockets.count { it.isSuspicious }
+            val flagStr = if (flagged > 0) " · $flagged flagged" else ""
+            summaryText.text = "${filteredSockets.size} active sockets ($established ESTABLISHED$flagStr) · tap row to block"
             socketAdapter.notifyDataSetChanged()
             return
         }
@@ -263,13 +365,14 @@ class FirewallActivity : AppBarActivity() {
             if (q.isNotEmpty() &&
                 !item.label.lowercase().contains(q) &&
                 !item.packageName.lowercase().contains(q) &&
-                !item.uid.toString().contains(q)
+                !item.uid.toString().contains(q) &&
+                item.liveEndpoints.none { it.lowercase().contains(q) }
             ) continue
             filteredApps.add(item)
         }
         val blockedTotal = allApps.count { it.isBlocked }
         val activeTotal = allApps.count { it.liveSocketCount > 0 }
-        summaryText.text = "${filteredApps.size} apps shown · $blockedTotal blocked · $activeTotal with live sockets"
+        summaryText.text = "${filteredApps.size} apps shown · $blockedTotal blocked · $activeTotal active live"
         appAdapter.notifyDataSetChanged()
     }
 
@@ -356,10 +459,13 @@ class FirewallActivity : AppBarActivity() {
         }
         val actions = arrayOf(
             "1. Drop Lingering Sockets on Blocked Apps (am force-stop)",
-            "2. Enable Strict Encrypted DoT DNS (dns.adguard-dns.com) & Clear Proxy",
-            "3. Clear Global HTTP Proxy Only (Anti-MITM Reset)",
-            "4. Kernel BPF-Lock All User Background Networking",
-            "5. Inspect Active Sockets Now"
+            "2. Block All Active User Apps With Live Sockets",
+            "3. Enable Strict Encrypted DoT DNS (dns.adguard-dns.com) & Clear Proxy",
+            "4. Clear Global HTTP Proxy Only (Anti-MITM Reset)",
+            "5. Kernel BPF-Lock All User Background Networking",
+            "6. Export / Copy Firewall Rules Backup (JSON)",
+            "7. Import Firewall Rules Backup (Paste JSON)",
+            "8. Inspect Active Sockets Now"
         )
         MaterialAlertDialogBuilder(this)
             .setTitle("Firewall Security Guard\n$summary")
@@ -377,6 +483,15 @@ class FirewallActivity : AppBarActivity() {
                     1 -> {
                         progressBar.visibility = View.VISIBLE
                         lifecycleScope.launch {
+                            val (_, msg) = FirewallManager.blockAllActiveUserApps(applicationContext)
+                            progressBar.visibility = View.GONE
+                            Toast.makeText(this@FirewallActivity, msg, Toast.LENGTH_LONG).show()
+                            reloadAll()
+                        }
+                    }
+                    2 -> {
+                        progressBar.visibility = View.VISIBLE
+                        lifecycleScope.launch {
                             val res = FirewallManager.clearProxyAndEnforceStrictDns()
                             progressBar.visibility = View.GONE
                             Toast.makeText(
@@ -387,7 +502,7 @@ class FirewallActivity : AppBarActivity() {
                             reloadAll()
                         }
                     }
-                    2 -> {
+                    3 -> {
                         progressBar.visibility = View.VISIBLE
                         lifecycleScope.launch {
                             val res = ShizukuShell.exec("settings delete global http_proxy 2>/dev/null; settings delete global global_http_proxy_host 2>/dev/null; settings delete global global_http_proxy_port 2>/dev/null")
@@ -400,7 +515,7 @@ class FirewallActivity : AppBarActivity() {
                             reloadAll()
                         }
                     }
-                    3 -> {
+                    4 -> {
                         progressBar.visibility = View.VISIBLE
                         lifecycleScope.launch {
                             val (_, msg) = FirewallManager.applyPreset(applicationContext, "bpf_bg_lock")
@@ -409,7 +524,46 @@ class FirewallActivity : AppBarActivity() {
                             reloadAll()
                         }
                     }
-                    4 -> filterGroup.check(R.id.fw_chip_sockets)
+                    5 -> {
+                        val json = FirewallManager.exportRulesJson()
+                        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("ShizukuXtra Firewall Rules", json))
+                        MaterialAlertDialogBuilder(this)
+                            .setTitle("Firewall Rules Backup Copied")
+                            .setMessage(json)
+                            .setPositiveButton(android.R.string.ok, null)
+                            .show()
+                    }
+                    6 -> showImportRulesJsonDialog()
+                    7 -> filterGroup.check(R.id.fw_chip_sockets)
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun showImportRulesJsonDialog() {
+        val input = EditText(this).apply {
+            hint = "Paste exported ShizukuXtra Firewall JSON here…"
+            minLines = 5
+            maxLines = 10
+        }
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val clipText = cm.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+        if (clipText.trim().startsWith("{") && clipText.contains("blockedPackages")) {
+            input.setText(clipText)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Import Firewall Rules JSON")
+            .setView(input)
+            .setPositiveButton("Import & Apply") { _, _ ->
+                val raw = input.text?.toString().orEmpty()
+                progressBar.visibility = View.VISIBLE
+                lifecycleScope.launch {
+                    val (_, msg) = FirewallManager.importRulesJson(applicationContext, raw)
+                    progressBar.visibility = View.GONE
+                    Toast.makeText(this@FirewallActivity, msg, Toast.LENGTH_LONG).show()
+                    reloadAll()
                 }
             }
             .setNegativeButton(android.R.string.cancel, null)
@@ -440,6 +594,33 @@ class FirewallActivity : AppBarActivity() {
             .show()
     }
 
+    private fun showAppLiveConnectionsDialog(item: FirewallAppItem) {
+        val appSockets = socketsByUid[item.uid].orEmpty()
+        val details = if (appSockets.isEmpty()) {
+            "No active /proc/net sockets currently open for ${item.label} (UID ${item.uid})."
+        } else {
+            appSockets.joinToString("\n\n") { s ->
+                val hostLine = if (s.remoteHost.isNotBlank()) "${s.remoteHost} (${s.remoteAddress}):${s.remotePort}"
+                else "${s.remoteAddress}:${s.remotePort}"
+                val tagLine = if (s.threatTag.isNotBlank()) "\n⚠ ${s.threatTag}" else ""
+                "[${s.protocol} · ${s.state}] :${s.localPort} → $hostLine$tagLine"
+            }
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Live Connections · ${item.label}")
+            .setMessage(details)
+            .setPositiveButton(if (item.isBlocked) "Unblock App" else "Block & Sever") { _, _ ->
+                toggleFullBlock(item, !item.isBlocked)
+            }
+            .setNeutralButton("Copy") { _, _ ->
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("connections", details))
+                Toast.makeText(this, "Copied connection details", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(android.R.string.ok, null)
+            .show()
+    }
+
     private fun showAppFirewallDialog(item: FirewallAppItem) {
         val bgAction = if (item.isBgRestricted) {
             getString(R.string.firewall_allow_background)
@@ -447,6 +628,7 @@ class FirewallActivity : AppBarActivity() {
             getString(R.string.firewall_restrict_background)
         }
         val items = arrayOf(
+            "Inspect Live Remote Connections (${item.liveSocketCount})",
             if (item.isBlocked) getString(R.string.firewall_unblock_all) else getString(R.string.firewall_block_all),
             bgAction,
             "Force-Stop & Drop Active Sockets",
@@ -460,9 +642,10 @@ class FirewallActivity : AppBarActivity() {
             .setTitle("${item.label} (UID ${item.uid})")
             .setItems(items) { _, which ->
                 when (which) {
-                    0 -> toggleFullBlock(item, !item.isBlocked)
-                    1 -> toggleBgRestrict(item, !item.isBgRestricted)
-                    2 -> {
+                    0 -> showAppLiveConnectionsDialog(item)
+                    1 -> toggleFullBlock(item, !item.isBlocked)
+                    2 -> toggleBgRestrict(item, !item.isBgRestricted)
+                    3 -> {
                         progressBar.visibility = View.VISIBLE
                         lifecycleScope.launch {
                             val res = FirewallManager.forceStopPackageSockets(item.packageName)
@@ -475,19 +658,19 @@ class FirewallActivity : AppBarActivity() {
                             reloadAll()
                         }
                     }
-                    3 -> {
+                    4 -> {
                         lifecycleScope.launch {
                             val res = FirewallManager.setMeteredExempt(item.packageName, item.uid, true)
                             Toast.makeText(this@FirewallActivity, if (res.isSuccess) "Whitelisted for metered data" else res.combined, Toast.LENGTH_SHORT).show()
                         }
                     }
-                    4 -> {
+                    5 -> {
                         lifecycleScope.launch {
                             val res = FirewallManager.setMeteredExempt(item.packageName, item.uid, false)
                             Toast.makeText(this@FirewallActivity, if (res.isSuccess) "Removed metered exemption" else res.combined, Toast.LENGTH_SHORT).show()
                         }
                     }
-                    5 -> {
+                    6 -> {
                         lifecycleScope.launch {
                             val status = FirewallManager.verifyKernelUidBlocked(item.uid, item.packageName)
                             MaterialAlertDialogBuilder(this@FirewallActivity)
@@ -497,7 +680,7 @@ class FirewallActivity : AppBarActivity() {
                                 .show()
                         }
                     }
-                    6 -> {
+                    7 -> {
                         startActivity(
                             RishTerminalActivity.createIntent(
                                 this,
@@ -633,6 +816,7 @@ class FirewallActivity : AppBarActivity() {
             val name: TextView = view.findViewById(R.id.fw_app_name)
             val pkg: TextView = view.findViewById(R.id.fw_app_package)
             val status: TextView = view.findViewById(R.id.fw_app_status)
+            val connections: TextView = view.findViewById(R.id.fw_app_connections)
             val bgBtn: MaterialButton = view.findViewById(R.id.fw_bg_btn)
             val toggle: MaterialSwitch = view.findViewById(R.id.fw_block_switch)
         }
@@ -665,6 +849,19 @@ class FirewallActivity : AppBarActivity() {
                     holder.status.text = getString(R.string.firewall_status_allowed)
                     holder.status.setTextColor(resolveAttrColor(androidx.appcompat.R.attr.colorPrimary))
                 }
+            }
+
+            if (item.liveEndpoints.isNotEmpty()) {
+                holder.connections.visibility = View.VISIBLE
+                val preview = item.liveEndpoints.take(2).joinToString(", ")
+                val extra = if (item.liveEndpoints.size > 2) " (+${item.liveEndpoints.size - 2})" else ""
+                holder.connections.text = "→ $preview$extra"
+                holder.connections.setTextColor(
+                    if (item.hasThreatConnection) resolveAttrColor(androidx.appcompat.R.attr.colorError)
+                    else resolveAttrColor(android.R.attr.textColorSecondary)
+                )
+            } else {
+                holder.connections.visibility = View.GONE
             }
 
             holder.bgBtn.visibility = View.VISIBLE
@@ -701,6 +898,7 @@ class FirewallActivity : AppBarActivity() {
             val name: TextView = view.findViewById(R.id.fw_app_name)
             val pkg: TextView = view.findViewById(R.id.fw_app_package)
             val status: TextView = view.findViewById(R.id.fw_app_status)
+            val connections: TextView = view.findViewById(R.id.fw_app_connections)
             val bgBtn: MaterialButton = view.findViewById(R.id.fw_bg_btn)
             val toggle: MaterialSwitch = view.findViewById(R.id.fw_block_switch)
         }
@@ -717,15 +915,27 @@ class FirewallActivity : AppBarActivity() {
             val canBlock = s.uid >= 10000 && !FirewallManager.isProtectedPackage(this@FirewallActivity, s.packageName)
 
             holder.name.text = "${s.appLabel} (${s.protocol})"
-            holder.pkg.text = "${s.remoteAddress}:${s.remotePort} ← :${s.localPort} · uid ${s.uid}"
-            holder.status.text = "${s.state}${if (s.isAppBlocked) " · BLOCKED" else ""}"
+            val endpoint = if (s.remoteHost.isNotBlank()) "${s.remoteHost}:${s.remotePort}" else "${s.remoteAddress}:${s.remotePort}"
+            holder.pkg.text = "$endpoint ← :${s.localPort} · uid ${s.uid}"
+            holder.status.text = buildString {
+                append(s.state)
+                if (s.threatTag.isNotBlank()) append(" · ${s.threatTag}")
+                if (s.isAppBlocked) append(" · BLOCKED")
+            }
             holder.status.setTextColor(
                 when {
-                    s.isAppBlocked -> resolveAttrColor(androidx.appcompat.R.attr.colorError)
+                    s.isAppBlocked || s.isSuspicious -> resolveAttrColor(androidx.appcompat.R.attr.colorError)
                     s.state == "ESTABLISHED" -> resolveAttrColor(androidx.appcompat.R.attr.colorPrimary)
                     else -> resolveAttrColor(android.R.attr.textColorSecondary)
                 }
             )
+            if (s.remoteHost.isNotBlank()) {
+                holder.connections.visibility = View.VISIBLE
+                holder.connections.text = "IP: ${s.remoteAddress} · ${s.packageName}"
+                holder.connections.setTextColor(resolveAttrColor(android.R.attr.textColorSecondary))
+            } else {
+                holder.connections.visibility = View.GONE
+            }
 
             holder.bgBtn.visibility = View.GONE
             holder.toggle.setOnCheckedChangeListener(null)
@@ -752,8 +962,10 @@ class FirewallActivity : AppBarActivity() {
                     .setTitle("${s.appLabel} · ${s.protocol}")
                     .setMessage(
                         "Package: ${s.packageName}\nUID: ${s.uid}\n" +
-                            "Remote: ${s.remoteAddress}:${s.remotePort}\n" +
-                            "Local port: ${s.localPort}\nState: ${s.state}"
+                            (if (s.remoteHost.isNotBlank()) "Hostname: ${s.remoteHost}\n" else "") +
+                            "Remote IP: ${s.remoteAddress}:${s.remotePort}\n" +
+                            "Local port: ${s.localPort}\nState: ${s.state}" +
+                            (if (s.threatTag.isNotBlank()) "\nThreat Intel: ${s.threatTag}" else "")
                     )
                     .setPositiveButton(actionText) { _, _ ->
                         progressBar.visibility = View.VISIBLE

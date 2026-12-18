@@ -11,11 +11,11 @@ import moe.shizuku.manager.utils.ShizukuShell
 import rikka.shizuku.Shizuku
 
 /**
- * Escalates and unlocks maximum Shizuku+ runtime capabilities beyond Android's defaults:
+ * Escalates and unlocks maximum Shizuku Xtra runtime capabilities beyond Android's defaults:
  * - Grants all shell-grantable system/diagnostic permissions (WRITE_SECURE_SETTINGS, DUMP,
  *   PACKAGE_USAGE_STATS, READ_LOGS, CHANGE_CONFIGURATION, GET_APP_OPS_STATS, BATTERY_STATS, etc.)
  * - Elevates critical AppOps (ACCESS_RESTRICTED_SETTINGS, GET_USAGE_STATS, background & overlay)
- * - Adds Shizuku+ to Doze whitelist & active standby bucket
+ * - Adds Shizuku Xtra to Doze whitelist & active standby bucket
  * - Disables Android Phantom Process Killer for persistent rish and shell child processes
  * - Disables ADB authorization expiry (`adb_allowed_connection_time = 0`)
  * - Unlocks Hidden API inspection policy (`hidden_api_policy = 1`)
@@ -167,7 +167,7 @@ object PrivilegeEscalator {
     )
 
     /**
-     * Executes full privilege escalation & capability unlock for Shizuku+.
+     * Executes full privilege escalation & capability unlock for Shizuku Xtra.
      */
     suspend fun maxOutPrivileges(context: Context): PrivilegeReport = withContext(Dispatchers.IO) {
         if (!ShizukuShell.isAvailable()) {
@@ -197,7 +197,7 @@ object PrivilegeEscalator {
         commands.add("settings put global hidden_api_policy_p_apps 1 2>/dev/null")
         commands.add("settings put global hidden_api_policy_pre_p_apps 1 2>/dev/null")
 
-        // Root-only extra hardening: protect Shizuku+ process from LMK kills if running uid 0
+        // Root-only extra hardening: protect Shizuku Xtra process from LMK kills if running uid 0
         if (ShizukuShell.isRoot()) {
             commands.add("pidof $qPkg | while read p; do echo -900 > /proc/\$p/oom_score_adj 2>/dev/null; done")
         }
@@ -279,7 +279,7 @@ object PrivilegeEscalator {
         val nice = kv["NICE"].orEmpty().ifBlank { "0" }
 
         val summary = buildString {
-            appendLine("Shizuku+ Priority & Integration Verified")
+            appendLine("Shizuku Xtra Priority & Integration Verified")
             appendLine("App PID: $myPid (UID $myUid) · Server PID: $srvPid")
             appendLine("Standby Bucket: $bucket")
             appendLine("Doze Whitelisted: $dozeOk · NetPolicy Exempt: $netpolOk")

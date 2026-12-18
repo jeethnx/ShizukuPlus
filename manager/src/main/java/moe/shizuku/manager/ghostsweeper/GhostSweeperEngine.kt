@@ -20,6 +20,19 @@ data class GhostItem(
     val detail: String
 )
 
+data class GhostChildEntry(
+    val path: String,
+    val displayName: String,
+    val sizeLabel: String,
+    val deletable: Boolean
+)
+
+data class GhostInspectionResult(
+    val summary: String,
+    val entries: List<GhostChildEntry>,
+    val rawDetails: String
+)
+
 data class GhostSweepSnapshot(
     val headline: String,
     val subline: String,
@@ -29,6 +42,13 @@ data class GhostSweepSnapshot(
 object GhostSweeperEngine {
 
     private const val TAG = "GhostSweeper"
+
+    private fun isSafeDeletablePath(path: String): Boolean {
+        if (path.contains("..") || path.contains('\n') || path.isBlank()) return false
+        return path.startsWith("/sdcard/Android/data/") ||
+            path.startsWith("/sdcard/Android/obb/") ||
+            path.startsWith("/data/local/tmp/")
+    }
 
     suspend fun scanLeftovers(): GhostSweepSnapshot = withContext(Dispatchers.IO) {
         if (!ShizukuShell.isAvailable()) {
@@ -95,7 +115,7 @@ object GhostSweeperEngine {
                     title = pkg,
                     target = pkg,
                     badge = "UNINSTALLED -u",
-                    detail = "Uninstalled package still registered with kept data or OEM stub. Tap to purge or restore."
+                    detail = "Uninstalled package still registered with kept data or OEM stub. Tap to view details, purge, or restore."
                 )
             )
         }
@@ -111,7 +131,7 @@ object GhostSweeperEngine {
                     title = dir,
                     target = fullPath,
                     badge = "ORPHAN DATA",
-                    detail = "Leftover folder at $fullPath (app no longer installed)."
+                    detail = "Leftover folder at $fullPath. Tap to view files inside & delete."
                 )
             )
         }
@@ -127,7 +147,7 @@ object GhostSweeperEngine {
                     title = dir,
                     target = fullPath,
                     badge = "ORPHAN OBB",
-                    detail = "Leftover OBB folder at $fullPath (game/app no longer installed)."
+                    detail = "Leftover OBB folder at $fullPath. Tap to view files inside & delete."
                 )
             )
         }
@@ -140,7 +160,7 @@ object GhostSweeperEngine {
                     title = pkg,
                     target = pkg,
                     badge = "HIBERNATED",
-                    detail = "App currently auto-hibernated by Android OS. Tap to wake & restore."
+                    detail = "App currently auto-hibernated by Android OS. Tap to inspect & wake."
                 )
             )
         }
@@ -157,7 +177,7 @@ object GhostSweeperEngine {
                         title = name,
                         target = fullPath,
                         badge = "TMP FILE",
-                        detail = "Stale temporary file at $fullPath"
+                        detail = "Stale temporary file at $fullPath. Tap to inspect & delete."
                     )
                 )
             }
@@ -178,6 +198,118 @@ object GhostSweeperEngine {
         GhostSweepSnapshot(headline, subline, items)
     }
 
+    /**
+     * Inspects the real contents/files/metadata of a tapped Ghost Sweeper item so the user
+     * can view individual files inside orphan dirs, preview temp files, or inspect ghost package records.
+     */
+    suspend fun inspectItemContents(item: GhostItem): GhostInspectionResult = withContext(Dispatchers.IO) {
+        val q = ShizukuShell.shellQuote(item.target)
+        when (item.category) {
+            GhostCategory.ORPHAN_DIR -> {
+                val out = ShizukuShell.exec(
+                    """
+                    echo "===SIZE==="
+                    du -sh $q 2>/dev/null | cut -f1
+                    echo "===FILES==="
+                    find $q -maxdepth 3 -mindepth 1 2>/dev/null | head -n 60 | while IFS= read -r p; do
+                        sz=${'$'}(du -sh "${'$'}p" 2>/dev/null | cut -f1)
+                        echo "${'$'}sz|${'$'}p"
+                    done
+                    """.trimIndent(),
+                    timeoutMs = 10_000L
+                ).stdout
+
+                val totalSize = out.substringAfter("===SIZE===", "").substringBefore("===FILES===").trim().ifBlank { "0B" }
+                val filesSection = out.substringAfter("===FILES===", "").trim()
+                val entries = filesSection.lineSequence()
+                    .map { it.trim() }
+                    .filter { it.contains('|') }
+                    .map { line ->
+                        val sz = line.substringBefore('|').trim().ifBlank { "?" }
+                        val path = line.substringAfter('|').trim()
+                        val rel = path.removePrefix(item.target).removePrefix("/").ifBlank { path }
+                        GhostChildEntry(
+                            path = path,
+                            displayName = rel,
+                            sizeLabel = sz,
+                            deletable = isSafeDeletablePath(path)
+                        )
+                    }
+                    .toList()
+
+                val summary = "Folder: ${item.target}\nTotal Size: $totalSize · ${entries.size} item(s) inside"
+                val raw = if (entries.isEmpty()) {
+                    "Directory is empty (0 files inside). You can safely delete the folder."
+                } else {
+                    entries.joinToString("\n") { "[${it.sizeLabel}] ${it.displayName}" }
+                }
+                GhostInspectionResult(summary, entries, raw)
+            }
+
+            GhostCategory.TEMP_LEFTOVER -> {
+                val out = ShizukuShell.exec(
+                    """
+                    ls -lh $q 2>/dev/null
+                    echo ""
+                    echo "--- Preview (first 25 lines if text) ---"
+                    head -c 1600 $q 2>/dev/null | tr -cd '\11\12\15\40-\176' | head -n 25
+                    """.trimIndent(),
+                    timeoutMs = 6_000L
+                ).combined.trim()
+                GhostInspectionResult(
+                    summary = "Temporary File: ${item.target}",
+                    entries = listOf(GhostChildEntry(item.target, item.title, "file", isSafeDeletablePath(item.target))),
+                    rawDetails = out.ifBlank { "Unable to read file metadata." }
+                )
+            }
+
+            GhostCategory.GHOST_PACKAGE -> {
+                val out = ShizukuShell.exec(
+                    """
+                    dumpsys package $q 2>/dev/null | grep -E '(Package \[|versionName=|versionCode=|codePath=|resourcePath=|dataDir=|firstInstallTime=|lastUpdateTime=|User 0:|installed=|hidden=|stopped=)' | head -n 25
+                    echo ""
+                    echo "--- Residual External Storage ---"
+                    ls -ld /sdcard/Android/data/${item.target} /sdcard/Android/obb/${item.target} 2>/dev/null || echo "None"
+                    """.trimIndent(),
+                    timeoutMs = 8_000L
+                ).combined.trim()
+                GhostInspectionResult(
+                    summary = "Ghost Package Record: ${item.target}",
+                    entries = emptyList(),
+                    rawDetails = out.ifBlank { "No package manager metadata returned." }
+                )
+            }
+
+            GhostCategory.HIBERNATED -> {
+                val out = ShizukuShell.exec(
+                    """
+                    dumpsys app_hibernation 2>/dev/null | grep -A 5 -F ${ShizukuShell.shellQuote(item.target)} | head -n 15
+                    echo ""
+                    dumpsys package $q 2>/dev/null | grep -E '(versionName=|lastUpdateTime=|User 0:|stopped=|suspended=)' | head -n 12
+                    """.trimIndent(),
+                    timeoutMs = 7_000L
+                ).combined.trim()
+                GhostInspectionResult(
+                    summary = "Hibernated Package: ${item.target}",
+                    entries = emptyList(),
+                    rawDetails = out.ifBlank { "Hibernated by Android OS unused-app manager." }
+                )
+            }
+        }
+    }
+
+    suspend fun deleteSpecificPaths(paths: List<String>): Pair<Boolean, String> = withContext(Dispatchers.IO) {
+        val safePaths = paths.filter { isSafeDeletablePath(it) }
+        if (safePaths.isEmpty()) return@withContext false to "No safe deletable paths selected"
+        var deleted = 0
+        safePaths.forEach { p ->
+            val res = ShizukuShell.exec("rm -rf ${ShizukuShell.shellQuote(p)} 2>&1")
+            if (res.isSuccess) deleted++
+        }
+        DiagnosticsLogStore.record(TAG, "Deleted $deleted/${safePaths.size} inspected file(s)")
+        (deleted > 0) to "Deleted $deleted of ${safePaths.size} selected item(s)"
+    }
+
     suspend fun removeItem(item: GhostItem): Pair<Boolean, String> = withContext(Dispatchers.IO) {
         if (!ShizukuShell.isAvailable()) return@withContext false to "Shizuku offline"
         when (item.category) {
@@ -187,11 +319,7 @@ object GhostSweeperEngine {
                 res.isSuccess to (res.stdout.ifBlank { "Purged ghost package ${item.target}" }.take(120))
             }
             GhostCategory.ORPHAN_DIR, GhostCategory.TEMP_LEFTOVER -> {
-                // Safety guard: only allow deleting inside expected leftover paths
-                val okPrefix = item.target.startsWith("/sdcard/Android/data/") ||
-                    item.target.startsWith("/sdcard/Android/obb/") ||
-                    item.target.startsWith("/data/local/tmp/")
-                if (!okPrefix || item.target.contains("..")) {
+                if (!isSafeDeletablePath(item.target)) {
                     return@withContext false to "Blocked unsafe path deletion"
                 }
                 val res = ShizukuShell.exec("rm -rf ${ShizukuShell.shellQuote(item.target)} 2>&1")

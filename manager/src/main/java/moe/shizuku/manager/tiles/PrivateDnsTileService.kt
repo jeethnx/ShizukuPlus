@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.protection.DeviceProtectionEngine
 import moe.shizuku.manager.protection.TrackerCatalog
 import moe.shizuku.manager.utils.ShizukuShell
@@ -44,6 +45,15 @@ class PrivateDnsTileService : TileService() {
     override fun onClick() {
         super.onClick()
         unlockAndRun {
+            if (ShizukuSettings.isEmergencyKillSwitchActive()) {
+                refreshTile()
+                Toast.makeText(
+                    applicationContext,
+                    "Kill Switch active — open Revival Options in Shizuku Xtra first",
+                    Toast.LENGTH_LONG
+                ).show()
+                return@unlockAndRun
+            }
             val mode = Settings.Global.getString(contentResolver, "private_dns_mode").orEmpty()
             val curHost = Settings.Global.getString(contentResolver, "private_dns_specifier").orEmpty()
             val curIdx = if (mode == "hostname") cycleHosts.indexOf(curHost) else cycleHosts.lastIndex
@@ -66,7 +76,7 @@ class PrivateDnsTileService : TileService() {
             }
 
             if (!ShizukuShell.isAvailable()) {
-                Toast.makeText(applicationContext, "Start Shizuku+ or grant WRITE_SECURE_SETTINGS", Toast.LENGTH_SHORT).show()
+                Toast.makeText(applicationContext, "Start Shizuku Xtra or grant WRITE_SECURE_SETTINGS", Toast.LENGTH_SHORT).show()
                 return@unlockAndRun
             }
 
@@ -86,6 +96,14 @@ class PrivateDnsTileService : TileService() {
 
     private fun refreshTile() {
         val tile = qsTile ?: return
+        if (ShizukuSettings.isEmergencyKillSwitchActive()) {
+            tile.state = Tile.STATE_UNAVAILABLE
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                tile.subtitle = "Halted (Kill Switch)"
+            }
+            tile.updateTile()
+            return
+        }
         val mode = Settings.Global.getString(contentResolver, "private_dns_mode").orEmpty().ifEmpty { "opportunistic" }
         val host = Settings.Global.getString(contentResolver, "private_dns_specifier").orEmpty()
         tile.state = if (mode == "hostname" && host.isNotEmpty()) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE

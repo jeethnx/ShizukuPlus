@@ -85,10 +85,10 @@ data class AuthorityReport(
 )
 
 /**
- * Assesses Shizuku+'s complete OS authority:
+ * Assesses Shizuku Xtra's complete OS authority:
  * permissions, AppOps, UID/capabilities, SELinux, Device Policy/Admins/Restrictions,
  * verified boot & root availability, compares Low vs Current vs High/Maximum authority,
- * explains what Shizuku+ CAN and CANNOT do, and provides concrete multi-method escalation.
+ * explains what Shizuku Xtra CAN and CANNOT do, and provides concrete multi-method escalation.
  */
 object AuthorityEngine {
 
@@ -130,7 +130,7 @@ object AuthorityEngine {
     )
 
     /**
-     * Safe elevated AppOps for Shizuku+. Strictly NEVER touches MANAGE_EXTERNAL_STORAGE.
+     * Safe elevated AppOps for Shizuku Xtra. Strictly NEVER touches MANAGE_EXTERNAL_STORAGE.
      */
     private val SAFE_SUPER_APPOPS = listOf(
         "RUN_IN_BACKGROUND",
@@ -589,7 +589,7 @@ object AuthorityEngine {
                     kind = AuthorityItemKind.CAN_DO,
                     title = "Direct Global & Secure Settings Mutation",
                     badge = "LOCAL + SHELL",
-                    detail = "WRITE_SECURE_SETTINGS is granted: Shizuku+ can configure Private DNS (DoT), animation scales, font scale, and privacy flags directly.",
+                    detail = "WRITE_SECURE_SETTINGS is granted: Shizuku Xtra can configure Private DNS (DoT), animation scales, font scale, and privacy flags directly.",
                     tierTag = "Granted Permission"
                 )
             )
@@ -819,7 +819,7 @@ object AuthorityEngine {
                 kind = AuthorityItemKind.UPGRADE_STEP,
                 title = "4. Lock System Priority, Active Bucket & NetPolicy Exemption",
                 badge = if (priorityBoosted) "BOOSTED" else "AVAILABLE",
-                detail = "Exempts Shizuku+ from Doze, Data Saver / Restrict-Background netpolicy, Low Power Standby, and boosts `oom_score_adj` / `renice` if rooted.",
+                detail = "Exempts Shizuku Xtra from Doze, Data Saver / Restrict-Background netpolicy, Low Power Standby, and boosts `oom_score_adj` / `renice` if rooted.",
                 tierTag = "Method 4 (+9 pts)",
                 actionType = if (running && !priorityBoosted) AuthorityActionType.BOOST_PRIORITY else AuthorityActionType.NONE,
                 actionLabel = if (running && !priorityBoosted) "Apply Boost" else ""

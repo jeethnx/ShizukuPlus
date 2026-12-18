@@ -6,13 +6,21 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
+import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import moe.shizuku.manager.ShizukuSettings
+import moe.shizuku.manager.protection.ThreatIntelRepository
 import moe.shizuku.manager.utils.DiagnosticsLogStore
 import moe.shizuku.manager.utils.ShellResult
 import moe.shizuku.manager.utils.ShizukuShell
 import org.json.JSONArray
+import org.json.JSONObject
+import java.net.InetAddress
 
 enum class FirewallMode(val key: String, val label: String) {
     BLOCKLIST("blocklist", "Blocklist"),
@@ -44,7 +52,9 @@ data class FirewallAppItem(
     val isBlocked: Boolean,
     val isBgRestricted: Boolean,
     val isAllowlisted: Boolean = false,
-    val liveSocketCount: Int = 0
+    val liveSocketCount: Int = 0,
+    val liveEndpoints: List<String> = emptyList(),
+    val hasThreatConnection: Boolean = false
 )
 
 data class FirewallSecurityPosture(
@@ -67,11 +77,14 @@ data class LiveSocketEntry(
     val uid: Int,
     val packageName: String,
     val appLabel: String,
-    val isAppBlocked: Boolean
+    val isAppBlocked: Boolean,
+    val remoteHost: String = "",
+    val threatTag: String = "",
+    val isSuspicious: Boolean = false
 )
 
 /**
- * In-house Device-Wide Native No-VPN Shizuku+ Firewall.
+ * In-house Device-Wide Native No-VPN Shizuku Xtra Firewall.
  * - Android 13+ (API 33+): Kernel BPF Connectivity Chain 3 (`cmd connectivity set-chain3-enabled`
  *   + `cmd connectivity set-package-networking-enabled false/true <pkg>`).
  * - Device-Wide NetPolicy: `cmd netpolicy set restrict-background true|false` + Wi-Fi metered
@@ -363,6 +376,7 @@ object FirewallManager {
     }
 
     suspend fun onPackageInstalled(context: Context, packageName: String) = withContext(Dispatchers.IO) {
+        if (ShizukuSettings.isEmergencyKillSwitchActive()) return@withContext
         if (!ShizukuSettings.getFirewallAutoBlockNewApps() || !ShizukuShell.isAvailable()) return@withContext
         if (isProtectedPackage(context, packageName)) return@withContext
         val pm = context.packageManager
@@ -720,23 +734,37 @@ object FirewallManager {
         return blockAppList(targets)
     }
 
+    private suspend fun execChunkedCommands(
+        commands: List<String>,
+        chunkSize: Int = 20,
+        timeoutMs: Long = 20_000L
+    ): ShellResult {
+        if (commands.isEmpty()) return ShellResult(0, "OK", "")
+        var lastResult = ShellResult(0, "OK", "")
+        for (chunk in commands.chunked(chunkSize)) {
+            val res = ShizukuShell.exec(chunk.joinToString("; "), timeoutMs = timeoutMs)
+            lastResult = res
+        }
+        return lastResult
+    }
+
     private suspend fun blockAppList(targets: List<FirewallAppItem>): Pair<Int, ShellResult> {
         if (targets.isEmpty()) return 0 to ShellResult(0, "No matches", "")
         val current = getBlockedPackages().toMutableSet()
         val killOnBlock = ShizukuSettings.getFirewallKillOnBlock()
-        val sb = StringBuilder()
+        val cmds = mutableListOf<String>()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            sb.append("cmd connectivity set-chain3-enabled true; ")
+            cmds.add("cmd connectivity set-chain3-enabled true")
         }
         for (app in targets) {
             current.add(app.packageName)
-            sb.append(buildBlockCommand(app.packageName, app.uid, true)).append("; ")
+            cmds.add(buildBlockCommand(app.packageName, app.uid, true))
             if (killOnBlock) {
-                sb.append("am force-stop ").append(ShizukuShell.shellQuote(app.packageName)).append("; ")
+                cmds.add("am force-stop ${ShizukuShell.shellQuote(app.packageName)}")
             }
         }
         saveStringSet(KEY_BLOCKED_PKGS, current)
-        val res = ShizukuShell.exec(sb.toString())
+        val res = execChunkedCommands(cmds)
         return targets.size to res
     }
 
@@ -745,18 +773,18 @@ object FirewallManager {
             !it.isSystem && !isProtectedPackage(context, it.packageName)
         }
         val bgSet = getBgBlockedPackages().toMutableSet()
-        val sb = StringBuilder()
+        val cmds = mutableListOf<String>()
         for (app in apps) {
             bgSet.add(app.packageName)
             if (app.uid > 0) {
-                sb.append("cmd netpolicy add restrict-background-blacklist ${app.uid}; ")
+                cmds.add("cmd netpolicy add restrict-background-blacklist ${app.uid}")
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    sb.append("cmd connectivity set-background-networking-enabled-for-uid ${app.uid} false; ")
+                    cmds.add("cmd connectivity set-background-networking-enabled-for-uid ${app.uid} false")
                 }
             }
         }
         saveStringSet(KEY_BG_BLOCKED_PKGS, bgSet)
-        val res = if (sb.isEmpty()) ShellResult(0, "None", "") else ShizukuShell.exec(sb.toString())
+        val res = execChunkedCommands(cmds)
         DiagnosticsLogStore.record(TAG, "Restricted background data + BPF chain for ${apps.size} user apps")
         apps.size to res
     }
@@ -776,32 +804,32 @@ object FirewallManager {
             setMeteredWifiEnforced(false)
         }
 
-        val sb = StringBuilder()
+        val cmds = mutableListOf<String>()
         val toUnblock = (blocked + apps.filter { it.isBlocked }.map { it.packageName }).toSet()
         val pm = context.packageManager
         for (pkg in toUnblock) {
             val uid = runCatching { pm.getApplicationInfo(pkg, 0).uid }.getOrDefault(-1)
-            sb.append(buildBlockCommand(pkg, uid, false)).append("; ")
+            cmds.add(buildBlockCommand(pkg, uid, false))
         }
         for (pkg in bgBlocked) {
             val uid = runCatching { pm.getApplicationInfo(pkg, 0).uid }.getOrDefault(-1)
             if (uid > 0) {
-                sb.append("cmd netpolicy remove restrict-background-blacklist $uid; ")
+                cmds.add("cmd netpolicy remove restrict-background-blacklist $uid")
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    sb.append("cmd connectivity set-background-networking-enabled-for-uid $uid true; ")
+                    cmds.add("cmd connectivity set-background-networking-enabled-for-uid $uid true")
                 }
             }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            sb.append("cmd connectivity set-chain3-enabled false")
+            cmds.add("cmd connectivity set-chain3-enabled false")
         }
         setMasterEnabledPref(false)
         DiagnosticsLogStore.record(TAG, "Cleared all firewall rules (${toUnblock.size} unblocked)")
-        if (sb.isEmpty()) ShellResult(0, "Cleared", "") else ShizukuShell.exec(sb.toString())
+        execChunkedCommands(cmds)
     }
 
     suspend fun reapplySavedRules(context: Context) = withContext(Dispatchers.IO) {
-        if (!ShizukuShell.isAvailable()) return@withContext
+        if (ShizukuSettings.isEmergencyKillSwitchActive() || !ShizukuShell.isAvailable()) return@withContext
         checkAutoBlockNewApps(context)
         val enabled = isMasterEnabled()
         val bgBlocked = getBgBlockedPackages()
@@ -852,10 +880,10 @@ object FirewallManager {
         val enabled = isMasterEnabled()
         val mode = getMode()
         val pm = context.packageManager
-        val sb = StringBuilder()
+        val cmds = mutableListOf<String>()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            sb.append("cmd connectivity set-chain3-enabled ${if (enabled) "true" else "false"}; ")
+            cmds.add("cmd connectivity set-chain3-enabled ${if (enabled) "true" else "false"}")
         }
 
         if (mode == FirewallMode.ALLOWLIST_LOCKDOWN) {
@@ -866,14 +894,14 @@ object FirewallManager {
                 val isOemTelemetry = TELEMETRY_PATTERNS.any { app.packageName.contains(it, ignoreCase = true) }
                 if (app.isSystem && !isOemTelemetry) continue
                 val shouldBlock = enabled && !allowlist.contains(app.packageName)
-                sb.append(buildBlockCommand(app.packageName, app.uid, shouldBlock)).append("; ")
+                cmds.add(buildBlockCommand(app.packageName, app.uid, shouldBlock))
             }
         } else {
             val blocked = getBlockedPackages()
             for (pkg in blocked) {
                 if (isProtectedPackage(context, pkg)) continue
                 val uid = runCatching { pm.getApplicationInfo(pkg, 0).uid }.getOrDefault(-1)
-                sb.append(buildBlockCommand(pkg, uid, enabled)).append("; ")
+                cmds.add(buildBlockCommand(pkg, uid, enabled))
             }
         }
 
@@ -881,14 +909,14 @@ object FirewallManager {
         for (pkg in bgBlocked) {
             val uid = runCatching { pm.getApplicationInfo(pkg, 0).uid }.getOrDefault(-1)
             if (uid > 0) {
-                sb.append("cmd netpolicy add restrict-background-blacklist $uid; ")
+                cmds.add("cmd netpolicy add restrict-background-blacklist $uid")
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    sb.append("cmd connectivity set-background-networking-enabled-for-uid $uid false; ")
+                    cmds.add("cmd connectivity set-background-networking-enabled-for-uid $uid false")
                 }
             }
         }
 
-        return if (sb.isEmpty()) ShellResult(0, "OK", "") else ShizukuShell.exec(sb.toString())
+        return execChunkedCommands(cmds)
     }
 
     suspend fun loadInternetApps(
@@ -1040,6 +1068,82 @@ object FirewallManager {
         entries
     }
 
+    private val reverseDnsCache = LruCache<String, String>(256)
+
+    private fun isExternalIp(ip: String): Boolean {
+        if (ip.isBlank()) return false
+        return ip != "0.0.0.0" &&
+            ip != "127.0.0.1" &&
+            ip != "::" &&
+            ip != "::1" &&
+            !ip.startsWith("fe80:")
+    }
+
+    private suspend fun resolveHostCached(ip: String): String {
+        if (!isExternalIp(ip)) return ""
+        reverseDnsCache.get(ip)?.let { return it }
+        val resolved = withTimeoutOrNull(420L) {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val host = InetAddress.getByName(ip).canonicalHostName.orEmpty().trim()
+                    if (host.equals(ip, ignoreCase = true) || host.isBlank()) "" else host
+                }.getOrDefault("")
+            }
+        }.orEmpty()
+        reverseDnsCache.put(ip, resolved)
+        return resolved
+    }
+
+    /**
+     * Parses live /proc/net TCP/UDP sockets, resolves remote hostnames in parallel with a
+     * bounded cache, and cross-references ThreatIntelRepository (malware/tracker feeds +
+     * cleartext/risky port flags) for the Live Per-App Connection Watcher inside Firewall.
+     */
+    suspend fun parseLiveSocketsEnriched(
+        context: Context,
+        resolveHostnames: Boolean = true
+    ): List<LiveSocketEntry> = withContext(Dispatchers.IO) {
+        val base = parseLiveSockets(context)
+        if (base.isEmpty()) return@withContext emptyList()
+        ThreatIntelRepository.ensureIndexLoaded(context)
+
+        val resolvedMap = HashMap<String, String>()
+        if (resolveHostnames) {
+            val uniqueExternal = base
+                .filter { it.remotePort > 0 && isExternalIp(it.remoteAddress) }
+                .map { it.remoteAddress }
+                .distinct()
+                .take(28)
+            coroutineScope {
+                uniqueExternal.map { ip ->
+                    async(Dispatchers.IO) { ip to resolveHostCached(ip) }
+                }.awaitAll().forEach { (ip, host) ->
+                    if (host.isNotBlank()) resolvedMap[ip] = host
+                }
+            }
+        }
+
+        base.map { s ->
+            val host = resolvedMap[s.remoteAddress].orEmpty()
+            val verdict = if (host.isNotBlank()) ThreatIntelRepository.classifyDomain(host) else null
+            val external = s.remotePort > 0 && isExternalIp(s.remoteAddress)
+            val tag = when {
+                verdict != null && verdict.isMalware -> "MALWARE (${verdict.sourceName})"
+                verdict != null -> "TRACKER (${verdict.sourceName})"
+                external && s.remotePort in RISKY_PORTS -> "RISKY PORT :${s.remotePort}"
+                external && s.remotePort in CLEARTEXT_PORTS -> "CLEARTEXT :${s.remotePort}"
+                else -> ""
+            }
+            val suspicious = verdict != null || (external && (s.remotePort in RISKY_PORTS || s.remotePort in CLEARTEXT_PORTS))
+            s.copy(remoteHost = host, threatTag = tag, isSuspicious = suspicious)
+        }.sortedWith(
+            compareByDescending<LiveSocketEntry> { it.isSuspicious }
+                .thenByDescending { it.state == "ESTABLISHED" }
+                .thenByDescending { it.uid >= 10000 }
+                .thenBy { it.appLabel.lowercase() }
+        )
+    }
+
     private fun decodeHexIpv4(hex: String): String {
         if (hex.length != 8) return hex
         val b4 = hex.substring(0, 2).toIntOrNull(16) ?: return hex
@@ -1117,5 +1221,88 @@ object FirewallManager {
         val arr = JSONArray()
         set.sorted().forEach { arr.put(it) }
         ShizukuSettings.getPreferences()?.edit()?.putString(key, arr.toString())?.apply()
+    }
+
+    /**
+     * Exports full ShizukuXtra Firewall configuration and ruleset as formatted JSON.
+     */
+    fun exportRulesJson(): String {
+        val root = JSONObject()
+        root.put("schema", "shizukuxtra_firewall_v1")
+        root.put("masterEnabled", isMasterEnabled())
+        root.put("mode", getMode().key)
+        root.put("globalBgRestrict", isGlobalBgRestrictEnabled())
+        root.put("meteredWifiEnforced", isMeteredWifiEnforced())
+        root.put("autoBlockNewApps", ShizukuSettings.getFirewallAutoBlockNewApps())
+        root.put("killOnBlock", ShizukuSettings.getFirewallKillOnBlock())
+        root.put("blockedPackages", JSONArray(getBlockedPackages().sorted()))
+        root.put("allowlistPackages", JSONArray(getAllowlistPackages().sorted()))
+        root.put("bgBlockedPackages", JSONArray(getBgBlockedPackages().sorted()))
+        return root.toString(2)
+    }
+
+    /**
+     * Restores a previously exported ShizukuXtra Firewall JSON policy and applies it immediately.
+     */
+    suspend fun importRulesJson(context: Context, rawJson: String): Pair<Boolean, String> = withContext(Dispatchers.IO) {
+        if (ShizukuSettings.isEmergencyKillSwitchActive()) {
+            return@withContext false to "Kill Switch active — open Revival Options first"
+        }
+        val json = runCatching { JSONObject(rawJson.trim()) }.getOrNull()
+            ?: return@withContext false to "Invalid JSON format"
+
+        fun readArr(key: String): Set<String> {
+            val arr = json.optJSONArray(key) ?: return emptySet()
+            return buildSet {
+                for (i in 0 until arr.length()) {
+                    val pkg = arr.optString(i).trim()
+                    if (pkg.isNotEmpty() && !isProtectedPackage(context, pkg)) add(pkg)
+                }
+            }
+        }
+
+        val blocked = readArr("blockedPackages")
+        val allowlist = readArr("allowlistPackages")
+        val bgBlocked = readArr("bgBlockedPackages")
+        val mode = if (json.optString("mode") == FirewallMode.ALLOWLIST_LOCKDOWN.key) {
+            FirewallMode.ALLOWLIST_LOCKDOWN
+        } else {
+            FirewallMode.BLOCKLIST
+        }
+
+        saveStringSet(KEY_BLOCKED_PKGS, blocked)
+        saveStringSet(KEY_ALLOWLIST_PKGS, allowlist)
+        saveStringSet(KEY_BG_BLOCKED_PKGS, bgBlocked)
+        setModePref(mode)
+        setMasterEnabledPref(json.optBoolean("masterEnabled", true))
+        ShizukuSettings.setFirewallAutoBlockNewApps(json.optBoolean("autoBlockNewApps", false))
+        ShizukuSettings.setFirewallKillOnBlock(json.optBoolean("killOnBlock", true))
+        setActivePresetId("imported")
+
+        if (ShizukuShell.isAvailable()) {
+            applyCurrentPolicy(context)
+        }
+        DiagnosticsLogStore.record(TAG, "Imported Firewall rules JSON (${blocked.size} blocked, ${bgBlocked.size} bg-locked)")
+        true to "Imported ${blocked.size} blocked, ${bgBlocked.size} BG-locked & ${allowlist.size} allowlisted rules"
+    }
+
+    /**
+     * Blocks all non-core user apps currently holding active open sockets.
+     */
+    suspend fun blockAllActiveUserApps(context: Context): Pair<Int, String> = withContext(Dispatchers.IO) {
+        if (!ShizukuShell.isAvailable()) return@withContext 0 to "Shizuku offline"
+        val liveUids = parseLiveSockets(context)
+            .filter { it.uid >= 10000 }
+            .map { it.uid }
+            .toSet()
+        if (liveUids.isEmpty()) return@withContext 0 to "No active user app sockets found"
+        val apps = loadInternetApps(context, includeSocketCounts = false).filter {
+            !it.isSystem && !it.isBlocked && !isProtectedPackage(context, it.packageName) && it.uid in liveUids
+        }
+        if (apps.isEmpty()) return@withContext 0 to "All active user apps are already blocked or protected"
+        setMasterEnabledPref(true)
+        val (count, _) = blockAppList(apps)
+        DiagnosticsLogStore.record(TAG, "Blocked $count active live-socket user apps")
+        count to "Blocked $count active user app(s) with open sockets"
     }
 }

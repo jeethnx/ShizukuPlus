@@ -1,12 +1,12 @@
 <div align="center">
 
-# Shizuku+
+# ShizukuXtra
 
-**Privileged Android Security, Privacy, Forensics, Radio, PKI & System Control Suite**
-
-Built on top of the original [**Shizuku**](https://github.com/RikkaApps/Shizuku) ADB/Root Binder bridge by **RikkaApps** to unlock deep OS hardening, kernel & network inspection, hardware telemetry, and system control—without requiring a VPN slot or custom ROM.
+**Privileged Android Security, Privacy, Forensics, Radio, PKI, Health & System Control Suite**
 
 </div>
+
+Honestly, I wanted Shizuku to actually let me inspect, harden, and tweak my phone properly without needing a VPN slot or a custom ROM, so I vibe-coded **ShizukuXtra** in Android Studio on top of [**RikkaApps/Shizuku**](https://github.com/RikkaApps/Shizuku) — and yeah, it ended up pretty packed with tools.
 
 ---
 
@@ -14,16 +14,16 @@ Built on top of the original [**Shizuku**](https://github.com/RikkaApps/Shizuku)
 
 > **AI Vibe-Coded Project — Free to Fork & Contribute**
 >
-> This app (**Shizuku+**) was created through **AI vibe coding** on top of the open-source Shizuku foundation. While features have been built and tested on real devices, edge cases, OEM quirks, and rough edges may still exist—use privileged system toggles responsibly.
+> Everything extra in **ShizukuXtra** was built through **AI vibe coding** in Android Studio on top of the open-source Shizuku foundation. While I test builds on real hardware, edge cases and OEM quirks can still happen — use privileged system toggles responsibly.
 >
-> - **Free to fork:** You are completely welcome to fork, modify, learn from, or build upon this repository under the Apache License 2.0 ([LICENSE](LICENSE)).
-> - **Contributions welcome & credited:** Bug reports, fixes, PRs, translations, and feature ideas are **always appreciated and will be credited**.
+> - **Free to fork:** Feel free to fork, tweak, learn from, or build on this repo under the Apache License 2.0 ([LICENSE](LICENSE)).
+> - **Contributions welcome:** Bug reports, fixes, PRs, translations, and ideas are **always appreciated and will be credited**.
 
 ---
 
 ## Credits & Attribution
 
-Full credit and huge thanks go to the original creators of **Shizuku** (**RikkaApps** / **RikkaW** and all upstream contributors) for designing and building the Shizuku privileged Binder architecture that makes everything in this app possible.
+All foundational credit goes to the original creators of **Shizuku** (**RikkaApps** / **RikkaW** and upstream contributors) for building the privileged Binder architecture that powers all of this.
 
 - **Original Shizuku Repository:** [https://github.com/RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku)
 - **Original Shizuku Documentation:** [https://shizuku.rikka.app](https://shizuku.rikka.app)
@@ -31,39 +31,42 @@ Full credit and huge thanks go to the original creators of **Shizuku** (**RikkaA
 
 ---
 
-## All Features
+## What's Inside
+
+### Active Overrides Drawer & Live Telemetry
+- **Active Overrides Strip**: Pull-down quick control bar across Home and Experimental Tools showing live status for Privileges, App Freezer, Keepalive, Firewall, Animation Scale, System Profiles, Battery, Thermal, and one-tap **Refresh & Audit**.
+- **Refresh & Audit**: Reloads the app state, runs a fresh system & security posture check across core domains, and surfaces a themed status verdict banner.
+- **Live Speed HUD**: Collapsible live Wi-Fi / Cellular RX & TX throughput graph right under the Experimental Tools header.
 
 ### Security & Privacy Hardening
-- **System Score & Sanitized Posture Report**: One-tap 7-domain security audit (Authority, Anti-Features, Network/Firewall/DNS, OS Policy & Boot Integrity, CA Trust, Service Watchdog hooks, and Health/Crash Forensics) with sanitized Markdown & JSON export that strips personal device IDs.
-- **Native No-VPN Firewall**: Kernel BPF Chain3 + Android `netpolicy` enforcement, per-app blocking, allowlist/denylist modes, global background network lock, metered Wi-Fi rules, and auto-block for newly installed apps—without occupying Android's VPN slot.
-- **Tracker Blocker**: Live rules across 28 curated threat & tracker intelligence feeds, per-app component/receiver neutralization, and live TrackerControl connection monitoring.
-- **Malware Shield**: Deep installed-package & anomaly scanner powered by threat-intel feeds (URLHaus, HaGeZi, and more) with one-tap quarantine/disable actions.
-- **Network Security & Private DNS**: Instant DNS-over-TLS presets (AdGuard, Mullvad, Quad9, Cloudflare, custom hostnames), DNS leak checks, active socket inspection, and ping/DNS diagnostics.
-- **Anti-Features & Privacy Suite (22 Countermeasures)**: OS-wide hardware Microphone & Camera kill-switches (`sensor_privacy`), Anti-2G IMSI-catcher radio guard, Anti-Evil-Twin Wi-Fi BSSID pinning, Anti-Clipboard snooping, Anti-Screen-Record leak protection, Cross-App Anti-Fingerprinting, Privacy Sandbox/AdServices disablement, Content Capture & Assist blocking, and OEM telemetry neutralizers.
-- **AppOps Privacy Manager & OS Policy Inspector**: Granular AppOps permission editor alongside Device Admin, UserManager restrictions, Verified Boot, SELinux posture, and global/secure OS policy toggles.
-- **Authority & Capability Assessor**: Animated live privilege gauge inspecting UID/capabilities, protected shell permissions, SELinux mode, and multi-method privilege escalation (`PrivilegeEscalator`).
-- **Cert Inspector & Cert Lab**: Full System, User, and StrongBox CA trust store auditor with MITM detection, plus a 6-tab PKI / Certificate Creator Suite (Root/Intermediate CAs, TLS/mTLS, Code Signing, S/MIME, OCSP/CRL) supporting RSA, ECDSA, and EdDSA.
+- **System Score & Sanitized Posture Report**: 7-domain security audit (Authority, Anti-Features, Network/Firewall/DNS, OS Policy & Boot Integrity, CA Trust, Service Watchdog hooks, and Health/Crash Forensics) with Markdown & JSON export that strips personal device IDs.
+- **Native No-VPN Firewall**: Kernel BPF Chain3 + Android `netpolicy` per-app blocking, allowlist/denylist modes, global background network lock, metered Wi-Fi rules, auto-block for newly installed apps, and full JSON policy export/restore — without occupying Android's VPN slot.
+- **Tracker Blocker & Malware Shield**: Live rules across curated threat & tracker intelligence feeds (URLHaus, HaGeZi, and more), per-app component neutralization, live socket monitoring, and deep package scanning with quarantine/disable actions.
+- **Network Security & Private DNS**: One-tap DNS-over-TLS presets (AdGuard, Mullvad, Quad9, Cloudflare, custom hostnames), DNS leak checks, active socket inspection, and ping/DNS diagnostics.
+- **Anti-Features & Privacy Suite (22 Countermeasures)**: OS-wide hardware Microphone & Camera kill-switches (`sensor_privacy`), Anti-2G IMSI-catcher guard, Anti-Evil-Twin Wi-Fi BSSID pinning, Anti-Clipboard snooping, Anti-Screen-Record leak protection, Cross-App Anti-Fingerprinting, Privacy Sandbox/AdServices disablement, Content Capture & Assist blocking, and OEM telemetry neutralizers.
+- **App Permissions Manager & AppOps**: Per-app runtime permission & AppOps control with a dedicated **Blocked** permissions tab for quickly auditing and toggling restricted permissions.
+- **Authority & OS Policy Inspector**: Live privilege gauge inspecting UID/capabilities, protected shell permissions, SELinux posture, Device Admin & UserManager restrictions, Verified Boot status, and multi-method privilege escalation (`PrivilegeEscalator`).
+- **Cert Inspector & Cert Lab**: System, User, and StrongBox CA trust store auditor with MITM detection, plus a 6-tab PKI / Certificate Creator Suite (Root/Intermediate CAs, TLS/mTLS, Code Signing, S/MIME, OCSP/CRL) supporting RSA, ECDSA, and EdDSA.
 - **Service Watchdog**: Audits high-privilege Accessibility services, Notification Listeners, Autofill providers, IMEs, and Assistant hooks.
 
-### Monitoring, Radio & Forensics
+### Health Supervision, Radio & Forensics
+- **Health Status, Watchdog & Crash Hardening**: Tracks app health and own-PID logs, filters internal watchdog loops, auto-resolves transient Binder faults, schedules periodic checks, and catches uncaught/ANR exits cleanly.
 - **Radio Lab**: Deep telemetry and control for Wi-Fi 6E/7 (including MLO / multi-link details), Cellular (5G NR / LTE bands, PCI, EARFCN/NR-ARFCN), Bluetooth/BLE, UWB, NFC, GNSS satellites, and Wi-Fi scan unthrottling.
-- **Universal Device Info & Hardware Inspector**: Detailed SoC, GPU, thermal zones, DRM/Widevine, partitions, display modes, and memory diagnostics.
-- **Sensor Lab & Battery Monitor**: Live sensor HAL telemetry, hardware mic/camera sensor privacy controls, battery current/voltage/cycle/health stats, WakeLock & per-app mAh drain breakdown, Battery Saver, and Deep Doze controls.
-- **Kernel Inspector & App Activity Monitor**: Sysctl/ZRAM/thermal inspection, one-tap RAM & cache reclaim, and live running process/task monitoring.
-- **Crash Forensics & Live Diagnostics**: Persistent DropBox crash, ANR, and tombstone analyzer with export, plus a pause-friendly live Logcat console.
-- **Self-Healing Health Monitor & AES-256-GCM Vault**: Periodic 8-module health checks with background auto-repair and StrongBox/TEE-backed encrypted settings & rules backup/restore (`SecureVault`).
-- **Cache Translator**: Offline decoder for Android Binary XML (ABX), Protobuf, SQLite databases, Gzip streams, and raw hex dumps.
+- **Universal Device Info & Kernel Inspector**: Detailed SoC, GPU, thermal zones, DRM/Widevine, partitions, display modes, sysctl/ZRAM/memory diagnostics, interactive detail popups when tapping cards or action buttons, and one-tap RAM & cache reclaim.
+- **Sensor Lab, Battery Monitor & App Activity Monitor**: Live sensor HAL telemetry, battery current/voltage/cycle/health stats, WakeLock & per-app mAh drain breakdown, Battery Saver & Deep Doze controls, and live running task/process monitoring.
+- **Crash Forensics, Live Logcat & Cache Translator**: Persistent DropBox crash, ANR, and tombstone analyzer with export, pause-friendly live Logcat console, and an offline decoder for Android Binary XML (ABX), Protobuf, SQLite, Gzip, and hex dumps.
 
-### Privileged Power Tools & Automation
-- **File Vault / Filesystem Map**: Privileged explorer across `/`, `/system`, `/vendor`, `/data/local/tmp`, `/Android/data`, and `/Android/obb` with search and export to Downloads.
-- **Ghost Sweeper & Hardened Debloater**: Scans and cleans kept-data residue left by uninstalled apps, plus a cataloged package debloater with hardened safety guards and restore support.
-- **Overlay Studio & Secret Lab**: Custom Material You RRO color-seed injection, display DPI/size tuning, status bar icon cloaking, monochrome focus mode, clean screenshot Demo Mode bar, freeform/desktop window overrides, GPU profiling HUD, ART AOT compiler, and lossless screencap/screenrecord.
-- **Intent Sniffer, Feature Flags & Hidden Pages**: Live Intent/Broadcast monitor with URL tracker stripping, Android `device_config` feature flag editor, and hidden OEM/system activity launcher.
-- **App Freezer, Auto-Start, Notifications, Input Control & APK Toolkit**: Batch app hibernation, boot/broadcast receiver control, DND & notification channel control, refresh-rate/animation/touch tuning, and silent/split APK installer & extractor.
-- **Interactive Rish Terminal, Binder/IPC Inspector & Automation**: Full VT100 terminal with `shz-*` CLI toolkit, `su`/`sudo` bridge, Java Binder bridge, live Binder/IPC client inspector, Quick Settings tiles (Shizuku Start, Firewall, Privacy Mute, Private DNS, Freezer, Watchdog, Authority, Automation Picker), scheduled & on-connect script automations, Stealth Mode, and Watchdog keepalive.
+### Privileged Power Tools, Terminal & Automation
+- **System Profiles**: Quick mode switching (Stock Default, Gaming, Battery, Privacy, Focus) with optional timed auto-revert.
+- **AutoStart & Notification Control**: Receiver/boot controller with an interactive JobScheduler popup for per-job cancellation, plus a 48-hour active/silenced/suppressed/hidden notification log and custom notification composer, modifier & scheduler.
+- **Input Control & Hidden Function Mapper**: Pointer speed, touch/refresh-rate/animation tuning, IME picker, key-event injector, and hardware inspector — plus an advanced **Function Mapper** revealed on a second scroll at the bottom of Experimental Tools.
+- **File Vault, Ghost Sweeper & Debloater**: Privileged filesystem explorer (`/`, `/system`, `/vendor`, `/data/local/tmp`, `/Android/data`, `/Android/obb`), tap-to-inspect orphaned residue scanner & cleaner, and a hardened package debloater with restore support.
+- **Overlay Studio & Secret Lab**: Custom Material You RRO color-seed injection, display DPI/size tuning, app cloaking & reconnaissance utilities, status bar icon cloaking, monochrome focus mode, clean screenshot Demo Mode bar, freeform/desktop window overrides, GPU profiling HUD, ART AOT compiler, and lossless screencap/screenrecord.
+- **Intent Sniffer, Feature Flags, Hidden Pages, App Freezer & APK Toolkit**: Live Intent/Broadcast monitor with URL tracker stripping, `device_config` flag editor, hidden OEM activity launcher, batch app hibernation, and silent/split APK installer & extractor.
+- **Rish Terminal, Binder Inspector & ShizukuXtra Bridge**: VT100 terminal with `shz-*` CLI tools, `su`/`sudo` bridge, live Binder services & **Active Binds** editor, client authorization JSON backup/restore (`ShizukuXtra_AuthBackup.json`), multi-user & App Links bridge, Quick Settings tiles, scheduled/on-connect script automations, and Stealth Mode.
 
-### Visual Polish & Theming
-- **Shizuku Indigo Default Theme & Theme-Aware Boot Animation**: Default `#4354C4` / `#7886DD` Shizuku Indigo palette with Charcoal Dark, Pure Black AMOLED, 7 Pastel accents, and System Dynamic Colors—plus a custom bottom-left Shizuku+ animated cat boot splash that adapts its circle & hexagon to your active app theme while keeping the cat and `+` pure white.
+### Theming & Adaptive Layout
+- **Shizuku Indigo & Dynamic Colors**: Default `#4354C4` / `#7886DD` palette with Charcoal Dark, Pure Black AMOLED, 7 Pastel accents, Material You dynamic theming, and responsive layouts for phones, tablets, and foldables.
 
 ---
 
@@ -78,11 +81,11 @@ Full credit and huge thanks go to the original creators of **Shizuku** (**RikkaA
 
 ## Privacy & Network Transparency
 
-- **Zero analytics, ads, or background telemetry.**
-- **Sanitized exports:** System Score Markdown/JSON reports omit device serials, IMEI/IMSI, MAC addresses, BSSIDs/SSIDs, and personal usernames.
+- **Zero analytics, ads, or commercial tracking.**
+- **Sanitized exports:** System Score exports strip device serials, IMEI/IMSI, MAC addresses, BSSIDs/SSIDs, personal usernames, and third-party app lists.
 - **When network access is used:**
   1. Localhost/LAN ADB pairing and daemon startup for Wireless Debugging.
-  2. **User-initiated** Threat-Intel feed refreshes (Tracker Blocker / Malware Shield) and DNS/TLS connectivity probes.
+  2. **User-initiated** Threat-Intel feed refreshes (Tracker Blocker / Malware Shield), UAD database sync, and DNS/TLS connectivity probes.
 
 ---
 
@@ -90,12 +93,12 @@ Full credit and huge thanks go to the original creators of **Shizuku** (**RikkaA
 
 1. Clone with submodules:
    ```bash
-   git clone --recurse-submodules https://github.com/jeethnx/ShizukuPlus.git
+   git clone --recurse-submodules https://github.com/jeethnx/ShizukuXtra.git
    ```
 2. Build Debug or Release APKs (requires **JDK 21**):
    ```bash
    ./gradlew :manager:assembleDebug
    ./gradlew :manager:assembleRelease
    ```
-3. Release APKs and R8 mappings are exported to `out/apk/` and `out/mapping/`.
+3. Release APKs and R8 mappings are output under `manager/build/outputs/apk/release/`.
    *(Configure `signing.properties` in the project root with your own keystore for production signing; never commit keystores or credentials.)*

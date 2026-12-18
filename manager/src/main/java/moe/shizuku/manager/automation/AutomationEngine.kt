@@ -631,7 +631,12 @@ object AutomationEngine {
                     echo "=== DNS Props ==="
                     getprop | grep -E 'net\.dns|private_dns'
                     echo "=== Listening Sockets ==="
-                    ss -tuln 2>/dev/null | head -n 30
+                    if command -v shz-sockets >/dev/null 2>&1; then
+                      shz-sockets -l 30
+                    else
+                      _APK=${d}(pm path moe.shizuku.privileged.api 2>/dev/null | head -n 1 | cut -d: -f2 | tr -d '\r')
+                      [ -n "${d}_APK" ] && CLASSPATH="${d}_APK" /system/bin/app_process /system/bin moe.shizuku.manager.rish.ShellBridgeHelper sockets -l 30
+                    fi
                 """.trimIndent()
             ),
             AutomationRule(
@@ -747,7 +752,7 @@ object AutomationEngine {
                     #!/system/bin/sh
                     OUT="/sdcard/Download/shizuku_diag_${d}(date +%Y%m%d_%H%M%S).txt"
                     {
-                      echo "=== SHIZUKU+ DIAGNOSTIC SNAPSHOT ==="
+                      echo "=== SHIZUKU XTRA DIAGNOSTIC SNAPSHOT ==="
                       date
                       uname -a
                       echo "--- Battery ---"
@@ -818,7 +823,7 @@ object AutomationEngine {
             AutomationRule(
                 id = "preset_standby_optimizer",
                 name = "Standby Bucket & Doze Balancer",
-                description = "Keeps Shizuku+ active and Doze-exempt while pushing idle third-party bloat into working_set/rare buckets.",
+                description = "Keeps Shizuku Xtra active and Doze-exempt while pushing idle third-party bloat into working_set/rare buckets.",
                 category = AutomationCategory.PRESET,
                 trigger = AutomationTrigger.PERIODIC_6H,
                 enabled = false,
@@ -831,7 +836,7 @@ object AutomationEngine {
                       [ "${d}p" = "moe.shizuku.privileged.api" ] && continue
                       am set-standby-bucket "${d}p" working_set 2>/dev/null && CNT=${d}((CNT + 1))
                     done
-                    echo "Balanced standby buckets for ${d}CNT user app(s); Shizuku+ locked active."
+                    echo "Balanced standby buckets for ${d}CNT user app(s); Shizuku Xtra locked active."
                 """.trimIndent()
             ),
             AutomationRule(

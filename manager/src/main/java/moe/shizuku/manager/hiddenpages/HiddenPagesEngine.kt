@@ -14,6 +14,7 @@ import java.util.Locale
 enum class HiddenEntryType(val badge: String) {
     SECRET_CODE("KEYPAD CODE"),
     SYSTEM_PAGE("HIDDEN PAGE"),
+    OEM_SETTING("HIDDEN SETTING"),
     KEY_TRIGGER("KEY / GESTURE"),
     APP_ACTIVITY("ACTIVITY")
 }
@@ -27,6 +28,9 @@ data class HiddenPageEntry(
     val fallbackComponents: List<String> = emptyList(),
     val intentAction: String? = null,
     val shellCommand: String? = null,
+    val settingNamespace: String? = null,
+    val settingKey: String? = null,
+    val settingValue: String? = null,
     val isRestricted: Boolean = false,
     val isAutoDiscovered: Boolean = false,
     val targetOem: OemFamily? = null
@@ -350,15 +354,32 @@ object HiddenPagesEngine {
         "tuner", "demomode", "hwmoduletest", "citlauncher", "usbsettings",
         "lab", "experimental", "testing", "testmenu", "developer", "modem",
         "ril", "ims", "epdg", "logkit", "bugreport", "thermal", "fuelgauge",
-        "batterystatus", "memorysettings", "runningservices", "notificationstation"
+        "batterystatus", "memorysettings", "runningservices", "notificationstation",
+        "calibrat", "featureflag", "flags", "cqa", "mmi", "pcba", "hardwaretest",
+        "selfcheck", "volte", "vowifi", "nr5g", "sar", "dumpstate", "goodlock",
+        "glyph", "pixeldiagnostics", "repairmode", "maintenancemode", "bypass",
+        "charging", "refreshrate", "colorcalibrat", "touchtest", "sensortest"
     )
 
     private val OEM_SYSTEM_PKG_HINTS = listOf(
         "settings", "phone", "telephony", "systemui", "servicemode", "factory",
         "engineer", "diag", "cit", "hwmodule", "usbsettings", "modem", "ril",
-        "ims", "qti", "mediatek", "mtk", "pixel", "miui", "oplus", "oneplus",
-        "oppo", "sec.android", "samsung", "moto", "nothing", "sony", "vivo",
-        "huawei", "honor", "asus", "gms", "devicediagnostics"
+        "ims", "qti", "qcom", "qualcomm", "mediatek", "mtk", "pixel", "miui",
+        "xiaomi", "oplus", "oneplus", "oppo", "realme", "sec.android", "samsung",
+        "moto", "nothing", "sony", "vivo", "huawei", "honor", "asus", "gms",
+        "devicediagnostics", "carrier", "knox", "goodlock", "bixby", "thermal",
+        "camera", "display", "battery", "wifi", "bluetooth", "nfc", "uwb"
+    )
+
+    private val HIDDEN_SETTING_KEYWORDS = listOf(
+        "experimental", "lab", "hidden", "debug", "tuner", "refresh_rate",
+        "peak_refresh", "min_refresh", "ram_expand", "zram", "game", "thermal",
+        "bypass", "charging", "battery_protect", "protect_battery", "fast_charg",
+        "phantom", "freeform", "multi_window", "desktop", "aod", "glyph",
+        "volte", "vowifi", "5g", "nr_", "wifi_scan", "ble_scan", "captive",
+        "private_dns", "animation_scale", "force_resizable", "non_resizable",
+        "enable_gpu", "hwui", "feature_", "flag_", "knox", "sem_", "miui_",
+        "oplus_", "pixel_", "moto_", "nothing_"
     )
 
     /**
@@ -475,17 +496,18 @@ object HiddenPagesEngine {
             entry.component?.let { seenComponents.add(it.lowercase(Locale.ROOT)) }
         }
 
-        // 2. Dynamically scan installed system & OEM packages for hidden/engineering/debug/lab screens
+        // 2. Dynamically scan ALL installed system/vendor/OEM packages (plus matching user apps) for hidden/engineering/lab screens
         val pkgs = runCatching {
-            pm.getInstalledPackages(PackageManager.GET_ACTIVITIES)
+            @Suppress("DEPRECATION")
+            pm.getInstalledPackages(PackageManager.GET_ACTIVITIES or PackageManager.MATCH_DISABLED_COMPONENTS)
         }.getOrDefault(emptyList())
 
-        val autoFound = ArrayList<HiddenPageEntry>(200)
+        val autoFound = ArrayList<HiddenPageEntry>(300)
         for (pi in pkgs) {
             val appInfo = pi.applicationInfo ?: continue
             val isSystem = (appInfo.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0
             val pkgLower = pi.packageName.lowercase(Locale.ROOT)
-            val isInterestingPkg = isSystem && OEM_SYSTEM_PKG_HINTS.any { pkgLower.contains(it) }
+            val isInterestingPkg = isSystem || OEM_SYSTEM_PKG_HINTS.any { pkgLower.contains(it) }
             if (!isInterestingPkg) continue
 
             val activities = pi.activities ?: continue
@@ -521,6 +543,76 @@ object HiddenPagesEngine {
         )
         out
     }
+
+    /**
+     * Universally discovers hidden / OEM / experimental settings keys live from the current
+     * device across `system`, `secure`, and `global` namespaces.
+     */
+    suspend fun discoverHiddenDeviceSettings(): List<HiddenPageEntry> = withContext(Dispatchers.IO) {
+        if (!ShizukuShell.isAvailable()) return@withContext emptyList()
+        val profile = DeviceProfileDetector.detect()
+        val oemPrefixes = profile.oemSettingPrefixes.map { it.lowercase(Locale.ROOT) }
+
+        val out = ShizukuShell.exec(
+            """
+            echo "===GLOBAL==="; settings list global 2>/dev/null
+            echo "===SECURE==="; settings list secure 2>/dev/null
+            echo "===SYSTEM==="; settings list system 2>/dev/null
+            """.trimIndent(),
+            timeoutMs = 15_000L
+        ).stdout
+
+        val results = ArrayList<HiddenPageEntry>(300)
+        var currentNs = "global"
+        for (rawLine in out.lineSequence()) {
+            val line = rawLine.trim()
+            when (line) {
+                "===GLOBAL===" -> { currentNs = "global"; continue }
+                "===SECURE===" -> { currentNs = "secure"; continue }
+                "===SYSTEM===" -> { currentNs = "system"; continue }
+            }
+            val eq = line.indexOf('=')
+            if (eq <= 0) continue
+            val key = line.substring(0, eq).trim()
+            val value = line.substring(eq + 1).trim()
+            val keyLower = key.lowercase(Locale.ROOT)
+
+            val isOemPrefix = oemPrefixes.any { keyLower.startsWith(it) }
+            val isHiddenKeyword = HIDDEN_SETTING_KEYWORDS.any { keyLower.contains(it) }
+            if (!isOemPrefix && !isHiddenKeyword) continue
+
+            results.add(
+                HiddenPageEntry(
+                    title = key,
+                    subtitle = "[$currentNs] = ${value.ifBlank { "(empty)" }.take(90)}",
+                    type = HiddenEntryType.OEM_SETTING,
+                    settingNamespace = currentNs,
+                    settingKey = key,
+                    settingValue = value,
+                    isRestricted = currentNs != "system",
+                    isAutoDiscovered = true
+                )
+            )
+        }
+        results.sortWith(compareBy<HiddenPageEntry> { it.settingNamespace }.thenBy { it.title.lowercase(Locale.ROOT) })
+        DiagnosticsLogStore.record("HiddenPages", "Discovered ${results.size} hidden OEM/system settings on ${profile.romName}")
+        results
+    }
+
+    suspend fun updateHiddenSetting(namespace: String, key: String, newValue: String): Pair<Boolean, String> =
+        withContext(Dispatchers.IO) {
+            if (!ShizukuShell.isAvailable()) return@withContext false to "Shizuku is not running"
+            val ns = namespace.trim().lowercase(Locale.ROOT)
+            if (ns !in setOf("system", "secure", "global")) return@withContext false to "Invalid namespace"
+            val qKey = ShizukuShell.shellQuote(key.trim())
+            val res = if (newValue.isEmpty()) {
+                ShizukuShell.exec("settings delete $ns $qKey")
+            } else {
+                ShizukuShell.exec("settings put $ns $qKey ${ShizukuShell.shellQuote(newValue)}")
+            }
+            DiagnosticsLogStore.record("HiddenPages", "Updated [$ns] $key -> '$newValue' (ok=${res.isSuccess})")
+            res.isSuccess to if (res.isSuccess) "Updated [$ns] $key = $newValue" else res.combined.ifBlank { "Update failed" }
+        }
 
     private fun parseSecretCodesFromResolverDump(
         dump: String,
@@ -645,8 +737,8 @@ object HiddenPagesEngine {
                 val code = auth.groupValues[1].substringBefore(":").trim()
                 if (isValidSecretCode(code)) {
                     out.getOrPut(code) { linkedSetOf() }.add(lastComp)
-                    if (!lastAction.isNullOrBlank()) {
-                        actions.putIfAbsent(code, lastAction!!)
+                    lastAction?.takeIf { it.isNotBlank() }?.let { act ->
+                        actions.putIfAbsent(code, act)
                     }
                 }
             }

@@ -8,6 +8,7 @@ import androidx.core.content.ContextCompat
 import moe.shizuku.manager.R
 import moe.shizuku.manager.databinding.HomeItemContainerBinding
 import moe.shizuku.manager.databinding.HomeServerStatusBinding
+import moe.shizuku.manager.health.EmergencyKillSwitchEngine
 import moe.shizuku.manager.model.ServiceStatus
 import rikka.html.text.HtmlCompat
 import rikka.html.text.toHtml
@@ -33,6 +34,13 @@ class ServerStatusViewHolder(private val binding: HomeServerStatusBinding, root:
 
     override fun onBind() {
         val context = itemView.context
+        if (EmergencyKillSwitchEngine.isHalted()) {
+            iconView.setImageDrawable(ContextCompat.getDrawable(context, R.drawable.ic_server_error_24dp))
+            textView.text = "${context.getString(R.string.app_name)} is halted"
+            summaryView.text = "Emergency Kill Switch active · All functions & auto-starts blocked"
+            summaryView.visibility = View.VISIBLE
+            return
+        }
         val status = data
         val ok = status.isRunning
         val isRoot = status.uid == 0
